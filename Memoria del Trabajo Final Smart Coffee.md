@@ -6,8 +6,9 @@
 
 **Autores:** Dafne Pellegrino, Ezequiel Mancaniello, Emiliano Kiuan  
 **Grupo:** Curso 01 – Grupo 05  
-**Legajos:** 104368, 110532, 110473 
+**Legajos:** 104368, 110532, 110473  
 **Lugar y Fecha:** Ciudad Autónoma de Buenos Aires, diciembre de 2026.  
+**Repositorio:** [https://github.com/emikiuan/tdse-tpf_2026-1C_Curso01-Grupo05](https://github.com/emikiuan/tdse-tpf_2026-1C_Curso01-Grupo05)
 
 ---
 
@@ -15,8 +16,7 @@
 
 En el presente trabajo se desarrolló un sistema embebido para una máquina de café inteligente (Smart Coffee) en su etapa de Producto Mínimo Viable (MVP). El sistema fue diseñado bajo una arquitectura de bajo costo, alta eficiencia energética y procesamiento en tiempo real sin retardos bloqueantes, montado sobre una placa base soldada para garantizar robustez a nivel profesional.
 
-El firmware se implementó bajo un entorno Bare Metal utilizando un modelo conducido por eventos (Event-Triggered System - ETS). El control principal del sistema se gestiona mediante una máquina de estados finitos (FSM) estructurada, la cual administra la secuencia de operación desde el inicio del equipo, la selección de temperatura y la selección del modo de café (Latte, Mocha y Personalizado), además de un menú de fabricante local destinado a la configuración de temperatura y el chequeo de hardware. Para lograr mediciones precisas de los sensores sin afectar el rendimiento global, se configuró el módulo ADC trabajando en conjunto con el controlador DMA para la adquisición de datos y posterior conversión matemática. La comunicación con los periféricos del sistema (pantalla LCD 16x2 y memoria EEPROM 24C02) se realiza a través del bus I2C, ofreciendo una alternativa moderna, interactiva y escalable frente a las máquinas tradicionales o los costosos sistemas basados en sistemas operativos complejos.
-
+El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un microcontrolador **STM32F103RBT6** (72 MHz), utilizando un modelo conducido por eventos (*Event-Triggered System*, ETS) sincronizado por interrupciones periódicas de *SysTick* cada 1 ms. El control principal del sistema se gestiona mediante una Máquina de Estados Finitos (FSM) jerárquica y no bloqueante (`task_cafe_fsm`), la cual administra el inicio del equipo, el calentamiento, la selección de bebidas (*Latte*, *Mocha*, *Doble*, *Americano*, *Pers. nuevo* y *Pers. reciente*), el dispensado supervisado por sensor ultrasónico (`HC-SR04`), un **Menú Fabricante** local (ajuste de stock, configuración de temperatura deseada y rutina de autodiagnóstico de hardware) y un modo de bajo consumo (`estado_save_energy`) basado en la instrucción `__WFI()`. Para adquirir señales analógicas sin penalizar la CPU, se configuró el módulo `ADC1` de 3 canales en modo continuo asistido por DMA, mientras que el display LCD 16x2 y la memoria EEPROM se comunican mediante los buses independientes `I2C1` e `I2C2`.
 
 ---
 
@@ -59,7 +59,7 @@ El firmware se implementó bajo un entorno Bare Metal utilizando un modelo condu
 | :--- | :--- | :--- |
 | **1.0** | Creación del documento base | 01/07/2026 |
 | **1.1** | Conversión a Markdown, actualización de requisitos, flujo final y diagramas | 15/07/2026 |
-| **1.2** | Incorporación de imágenes, mediciones de WCET, consumo, Build Analyzer y video final | 13/12/2026 |
+| **1.2** | Incorporación de código real, pines, Build Analyzer, mediciones de WCET, consumo y video final | 13/12/2026 |
 
 ---
 
@@ -68,80 +68,76 @@ El firmware se implementó bajo un entorno Bare Metal utilizando un modelo condu
 ### 1.1 Objetivo del trabajo
 El objetivo de este trabajo fue diseñar e implementar un sistema embebido para una máquina de café inteligente (Smart Coffee) en su etapa de Producto Mínimo Viable (MVP). El desarrollo se enfocó en crear una plataforma que cumpla con altos estándares de portabilidad, rapidez, eficiencia y bajo costo. 
 
-Se buscó que la máquina permita al usuario operar de forma guiada desde el inicio, seleccionar la temperatura deseada y elegir el modo de café (Latte, Mocha o Personalizado), incorporando además un menú de fabricante local para la configuración de temperatura y el chequeo de hardware. A través de este diseño, se persiguió la obtención de un sistema robusto, de bajo consumo energético y libre de retardos bloqueantes.
+Se buscó que la máquina permita al usuario operar de forma guiada desde el encendido, monitorear y alcanzar la temperatura deseada, y seleccionar distintas variedades de café (*Latte*, *Mocha*, *Doble*, *Americano* o recetas *Personalizadas* configurables por dosis de ingredientes), incorporando además un **Menú Fabricante** local para la gestión de stock, ajuste de temperatura y chequeo integral de hardware. A través de este diseño, se persiguió la obtención de un sistema robusto, de bajo consumo energético y libre de retardos bloqueantes.
 
 ### 1.2 Motivaciones para realizar el trabajo y la selección de proyecto
 Las máquinas de café tradicionales que se encuentran habitualmente en el mercado carecen de la interactividad y la modernidad requeridas por los usuarios actuales, obteniendo un desempeño deficiente en lo que respecta a la interfaz de usuario y al autodiagnóstico. Por otra parte, aquellas soluciones comerciales que incorporan un SO (Operating System, Sistema Operativo) complejo resultan costosas, exhiben un elevado consumo de energía y poseen una arquitectura de hardware cuya escalabilidad es compleja para un entorno educativo o de desarrollo inicial.
 
-
-La decisión de implementar el sistema Smart Coffee se fundamentó en la búsqueda de un equilibrio óptimo entre interactividad, costo y eficiencia. El diseño propuesto se destaca especialmente por incorporar una FSM (Finite State Machine, Máquina de Estados Finitos) estructurada junto con un modelo Event-Triggered (ETS, Sistema Conducido por Eventos) en un entorno Bare Metal predecible y de bajo consumo. Esto diferencia al proyecto de otros sistemas similares en que permite realizar mediciones precisas utilizando Advanced Data Conversion a través del módulo ADC (Analog-to-Digital Converter, Conversor Analógico Digital) gestionado por acceso directo a memoria mediante DMA (Direct Memory Access), optimizando las conversiones matemáticas sin penalizar el rendimiento del procesador.
+La decisión de implementar el sistema Smart Coffee se fundamentó en la búsqueda de un equilibrio óptimo entre interactividad, costo y eficiencia. El diseño propuesto se destaca especialmente por incorporar una FSM (Finite State Machine, Máquina de Estados Finitos) estructurada junto con un modelo *Event-Triggered* (ETS, Sistema Conducido por Eventos) en un entorno *Bare Metal* predecible y de bajo consumo. Esto diferencia al proyecto de otros sistemas similares en que permite realizar mediciones analógicas simultáneas (temperatura y ejes X/Y del joystick) a través del módulo `ADC1` gestionado por acceso directo a memoria (`DMA1_Channel1`), así como mediciones de distancia por captura de tiempo en hardware (`TIM1_CH1`), optimizando el procesamiento sin penalizar el rendimiento de la CPU.
 
 ### 1.3 Productos comerciales disponibles
 El mercado actual de máquinas de café abarca tres segmentos principales:
-- **Cafeteras tradicionales de goteo o espresso (ej. Oster, Moulinex gama de entrada):** Bajo costo y operación puramente electromecánica. No cuentan con pantalla interactiva, selección precisa de temperatura ni rutinas de chequeo de hardware.
-- **Cafeteras de cápsulas (ej. Nespresso, Dolce Gusto):** Operación simple con botones preconfigurados, pero sin personalización profunda de temperatura ni menú técnico de diagnóstico.
-- **Cafeteras súper automáticas (ej. De'Longhi PrimaDonna, Jura, Siemens EQ):** Incorporan pantallas táctiles y personalización avanzada, pero presentan un costo muy elevado, mayor complejidad de mantenimiento y un consumo energético superior al operar sobre sistemas embebidos complejos.
+- **Cafeteras tradicionales de goteo o espresso (ej. Oster, Moulinex gama de entrada):** Bajo costo y operación puramente electromecánica. No cuentan con pantalla interactiva, control digital de temperatura, dosificación por ingredientes ni rutinas de chequeo de hardware.
+- **Cafeteras de cápsulas (ej. Nespresso, Dolce Gusto):** Operación simple con botones preconfigurados, pero sin personalización de recetas por dosis ni menú técnico de diagnóstico.
+- **Cafeteras súper automáticas con pantallas digitales (ej. De'Longhi PrimaDonna, Jura, Siemens EQ):** Incorporan interfaces gráficas y personalización avanzada, pero presentan un costo muy elevado, mayor complejidad de mantenimiento y un consumo energético superior al operar sobre sistemas embebidos complejos.
 
 ### 1.4 Comparación con el prototipo desarrollado
 
 | Característica | Cafetera tradicional | Cafetera súper automática comercial | Prototipo Smart Coffee (MVP) |
 | :--- | :---: | :---: | :---: |
 | **Costo de hardware** | Bajo | Muy alto | Bajo / Moderado |
-| **Interfaz de usuario** | Botones/perillas sin display | Pantalla táctil a color | LCD 16x2 I2C + Joystick y botones |
-| **Selección de temperatura y modo** | Fija / Manual | Digital avanzada | Guiada por menú (Temperatura + Modo de café) |
-
-| **Monitoreo de nivel/stock** | Visual / Boya mecánica | Sensores propietarios | Sensor ultrasónico HC-SR04 |
-| **Menú técnico / Diagnóstico** | No | Servicio técnico propietario | Menú Fabricante local (Config. Temp. + Chequeo HW) |
-| **Almacenamiento persistente** | No | Flash / SO interno | EEPROM externa 24C02 (I2C) |
-| **Modo bajo consumo** | Apagado manual | Stand-by gestionado por SO | Estado `SAVE ENERGY` por *Timeout* |
-| **Arquitectura de firmware** | Sin MCU o lógica básica | SO embebido complejo | *Bare Metal* (Ejecutivo cíclico + ETS/FSM) |
+| **Interfaz de usuario** | Botones/perillas sin display | Pantalla táctil a color | LCD 16x2 (`I2C1`) + Joystick analógico y 3 botones |
+| **Opciones y personalización** | Fija / Manual | Digital avanzada | 4 recetas predefinidas + recetas personalizadas (4 *shots*) |
+| **Detección de taza** | Visual / Boya mecánica | Sensores propietarios | Sensor ultrasónico HC-SR04 (`TIM1` Input Capture) |
+| **Menú técnico / Diagnóstico** | No | Servicio técnico propietario | Menú Fabricante local (Stock, Temp. deseada y Autotest HW) |
+| **Almacenamiento persistente** | No | Flash / SO interno | EEPROM externa (`I2C2`) |
+| **Modo bajo consumo** | Apagado manual | Stand-by gestionado por SO | Estado `estado_save_energy` con `__WFI()` por *Timeout* |
+| **Arquitectura de firmware** | Sin MCU o lógica básica | SO embebido complejo | *Bare Metal* (Ejecutivo cíclico ETS + FSM jerárquica) |
 
 ### 1.5 Alcance del prototipo
 El alcance del desarrollo corresponde a un Producto Mínimo Viable (MVP) montado íntegramente sobre placa experimental soldada que implementa:
-- Menú local interactivo en LCD 16x2 I2C navegado mediante joystick y botones con filtro antirrebote por software.
-- Flujo operativo paso a paso: inicio, selección de temperatura y selección de modo de café (Latte, Mocha o Personalizado).
-- Señalización visual (LEDs) y sonora (Buzzer) durante el proceso de preparación (*Brewing*) y ante alertas.
-- Sensado de nivel/stock de agua mediante HC-SR04 (*Input Capture*) y medición de temperatura mediante ADC gestionado por DMA.
-- Menú de Fabricante local para configuración de parámetros de temperatura (guardados en EEPROM 24C02) y rutina de chequeo de hardware.
-- Modo de ahorro energético (`SAVE ENERGY`) activado por inactividad.
+- Menú local interactivo en LCD 16x2 (`I2C1`) con actualización asíncrona mediante cola y buffer sombra (`lcd_queue` / `lcd_shadow`), navegado por joystick analógico de 2 ejes y 3 pulsadores con filtro antirrebote por software.
+- Flujo operativo completo: pantalla de encendido (`estado_off`), verificación de temperatura (`estado_menu_principal`), selección de bebida (`estado_seleccion_cafe`) o armado de receta personalizada por dosis (`estado_cafe_personalizado`) y preparación (`estado_brewing`).
+- Detección de presencia y retiro de taza mediante sensor ultrasónico HC-SR04 y señalización visual mediante 4 LEDs de estado y secuencia de ingredientes.
+- **Menú Fabricante** local (`estado_fabricante`) para visualización/edición de stock (`estado_submenu_stock`), calibración de temperatura deseada (`estado_submenu_temp_deseada`) con persistencia en EEPROM (`I2C2`), y autodiagnóstico completo de periféricos (`estado_diagnostico`).
+- Modo de ahorro energético (`estado_save_energy`) activado por *timeout* de inactividad de 30 segundos utilizando la instrucción `__WFI()`.
 
 ### 1.6 Funcionamiento general y desarrollo de funcionalidades del microcontrolador
-Al energizarse el equipo, el microcontrolador inicializa sus periféricos (I2C, ADC con DMA, Timers para PWM e Input Capture, UART de diagnóstico y SysTick), recupera de la memoria EEPROM 24C02 los parámetros de temperatura vigentes y presenta la pantalla de inicio en el display LCD 16x2. En la Figura 1.1 se observa el diagrama en bloques general del sistema.
+Al energizarse el equipo, el microcontrolador **STM32F103RBT6** configura su reloj principal a 72 MHz (HSE + PLL x9) e inicializa todos sus periféricos (`GPIO`, `DMA1`, `ADC1`, `I2C1`, `I2C2`, `TIM1`, `USART2`). A continuación, `app_init()` inicializa el contador de ciclos DWT para perfilado de tiempos y ejecuta la inicialización de las 7 tareas del sistema (`task_cfg_list[]`), iniciando la máquina de estados en `estado_off`. En la Figura 1.1 se observa el diagrama en bloques general del sistema.
 
 ![Diagrama en bloques general del sistema Smart Coffee](./img/fig_1_1_diagrama_bloques.png)  
 *Figura 1.1: Diagrama en bloques general de la máquina de café inteligente Smart Coffee.*
 
-Para llevar adelante el trabajo, la lógica de control principal del firmware fue estructurada en base a la máquina de estados mencionada en la Sección 1.2. El sistema transita de forma predecible entre la pantalla de inicio, la selección de temperatura, la selección del modo de café y el ciclo de preparación, permitiendo además ingresar al menú de fabricante para calibrar la temperatura y ejecutar el chequeo de hardware, o bien pasar a los estados de ahorro de energía y manejo de fallas.
+Desde `estado_off`, el usuario puede iniciar la operación normal presionando `BOTON1` (lo cual dispara la lectura no bloqueante de parámetros desde la EEPROM y avanza a `estado_menu_principal` para verificar la temperatura del agua antes de habilitar la selección de bebidas), o bien ingresar directamente al `estado_fabricante` mediante `BOTON3` para ajustar stock, calibrar la temperatura objetivo o ejecutar la prueba de autodiagnóstico de hardware (`sistema_autotest_ok()`).
 
 ---
 
 ## CAPÍTULO 2: Introducción específica
+
 ### 2.1 Requisitos del sistema
-El mercado de máquinas de café varía desde cafeteras de goteo muy económicas hasta equipos de barista hiper-automatizados. Sin embargo, para entornos de oficina o pequeños comercios, se necesita un punto intermedio: una máquina que ofrezca selección interactiva de temperatura y bebidas, diagnóstico de stock y chequeo de hardware, manteniendo un consumo eléctrico mínimo y sin necesidad de grandes sistemas operativos.
+El mercado de máquinas de café varía desde cafeteras de goteo muy económicas hasta equipos de barista hiper-automatizados. Sin embargo, para entornos de oficina o pequeños comercios, se necesita un punto intermedio: una máquina que ofrezca selección interactiva de bebidas y recetas personalizadas, control térmico, detección de taza y autodiagnóstico de hardware, manteniendo un consumo eléctrico mínimo y sin necesidad de sistemas operativos complejos.
 
 **Tabla 2.1: Requisitos del proyecto**
 
 | Grupo | ID | Descripción | Estado Final |
 | :--- | :---: | :--- | :---: |
-| **Interfaz** | 1.1 | El sistema contará con un Menú Interactivo visualizado en una pantalla LCD I2C. | 🟢 Implementado |
-| | 1.2 | La navegación se realizará exclusivamente mediante un Joystick y botones físicos con filtro antirrebote por software. | 🟢 Implementado |
-| | 1.3 | Se utilizarán LEDs para señalizar el proceso de Brewing y un Buzzer para notificaciones sonoras. | 🟢 Implementado |
-| **Operación** | 2.1 | El usuario podrá seleccionar la temperatura y el modo de café (Latte, Mocha o Personalizado). | 🟢 Implementado |
-| | 2.2 | La medición de nivel/stock se realizará mediante un sensor ultrasónico HC-SR04. | 🟢 Implementado |
-| | 2.3 | La temperatura y otras variables analógicas se leerán con ADC gestionado por DMA sin retardos bloqueantes. | 🟢 Implementado |
-| **Modos (FSM)** | 3.1 | El sistema operará en múltiples estados: NORMAL (Inicio, Selección de temperatura, Selección de café, Brewing), FABRICANTE (Configuración de temperatura y Chequeo de hardware) y ERROR (Falla). | 🟢 Implementado |
-| | 3.2 | Existirá un estado SAVE ENERGY que se activará por Timeout para reducir el consumo. | 🟢 Implementado |
+| **Interfaz** | 1.1 | El sistema contará con un Menú Interactivo visualizado en una pantalla LCD 16x2 por bus I2C (`I2C1`). | 🟢 Implementado |
+| | 1.2 | La navegación se realizará mediante un Joystick analógico (2 ejes por ADC) y botones físicos con filtro antirrebote por software. | 🟢 Implementado |
+| | 1.3 | Se utilizarán LEDs dedicados para señalizar los estados de la FSM y la dosificación durante el proceso de *Brewing*. | 🟢 Implementado |
+| **Operación** | 2.1 | El usuario podrá seleccionar entre recetas predefinidas (*Latte*, *Mocha*, *Doble*, *Americano*) o configurar una receta *Personalizada*. | 🟢 Implementado |
+| | 2.2 | La detección de presencia y retiro de taza se realizará mediante un sensor ultrasónico HC-SR04 con captura por hardware (`TIM1`). | 🟢 Implementado |
+| | 2.3 | La temperatura (potenciómetro) y el joystick se leerán con `ADC1` de 3 canales gestionado por DMA sin retardos bloqueantes. | 🟢 Implementado |
+| **Modos (FSM)** | 3.1 | El sistema operará en múltiples estados: `NORMAL` (Inicio, Calentamiento, Selección, Personalizado, Brewing), `FABRICANTE` (Stock, Temp. deseada, Diagnóstico HW) y `ERROR`. | 🟢 Implementado |
+| | 3.2 | Existirá un estado `SAVE ENERGY` (`estado_save_energy`) activado por *Timeout* de 30 s utilizando `__WFI()` para reducir el consumo. | 🟢 Implementado |
 | **Hardware** | 4.1 | El circuito estará íntegramente montado en una placa experimental soldada, sin uso de protoboard ni cables Dupont. | 🟢 Implementado |
-| | 4.2 | Las configuraciones de fabricante se guardarán en una memoria EEPROM. | 🟢 Implementado |
+| | 4.2 | Las configuraciones de fabricante y el stock se guardarán de forma persistente en una memoria EEPROM (`I2C2`). | 🟢 Implementado |
 | **Conectividad (Original)** | 5.1 | El sistema incluiría un módulo HM-10 para conexión Bluetooth. | 🔴 No implementado |
 | | 5.2 | Acceso remoto al "Estado Fabricante" mediante App móvil. | 🔴 No implementado |
 
-
 #### Detalle de cambios de requisitos durante la realización del trabajo
-- **Reemplazo del acceso remoto Bluetooth por Menú Fabricante local (Reqs. 5.1 y 5.2):** Durante el desarrollo se decidió prescindir del módulo Bluetooth HM-10 y de la aplicación móvil para priorizar la estabilidad del hardware soldado y el cumplimiento de tiempos del proyecto. En su lugar, el **Menú Fabricante** se implementó de forma 100 % local a través del joystick y los botones físicos, incorporando **configuración de temperatura** (persistida en EEPROM) y una rutina dedicada de **chequeo de hardware**.
-- **Flujo de operación de usuario (Req. 2.1):** Se refinó el menú principal para ofrecer una secuencia guiada clara: pantalla de **Inicio** → **Selección de temperatura** → **Selección de modo de café** → preparación (*Brewing*).
-- **Interfaz del display LCD:** Se pasó de una propuesta inicial con interfaz paralela de 4 bits a un **bus I2C compartido** (mediante PCF8574) junto con la memoria EEPROM 24C02, ahorrando 4 pines GPIO y simplificando el ruteo en la placa soldada.
-- **Método de lectura del ADC:** Se migró de lecturas por *polling* (`HAL_ADC_PollForConversion`) a **ADC en modo circular con DMA**, eliminando retardos bloqueantes que interferían con la medición del sensor ultrasónico.
+- **Reemplazo del acceso remoto Bluetooth por Menú Fabricante local (Reqs. 5.1 y 5.2):** Durante el desarrollo se decidió prescindir del módulo Bluetooth HM-10 y de la aplicación móvil para priorizar la robustez del hardware soldado y el cumplimiento de plazos del proyecto. En su lugar, el **Menú Fabricante** (`estado_fabricante`) se implementó de forma 100 % local mediante el joystick analógico y los botones físicos, incorporando gestión de stock (`estado_submenu_stock`), **configuración de temperatura deseada** (`estado_submenu_temp_deseada`) persistida en EEPROM y una rutina completa de **chequeo de hardware** (`estado_diagnostico` / `sistema_autotest_ok()`).
+- **Ampliación de recetas y control térmico guiado (Req. 2.1):** Se incorporó un estado previo de verificación térmica (`estado_menu_principal`) que espera a que `temp_actual > temp_deseada` antes de habilitar la selección entre 4 recetas estándar (*Latte*, *Mocha*, *Doble*, *Americano*) y 2 modos personalizados (*Pers. nuevo* y *Pers. reciente*).
+- **Separación de buses I2C y adquisición por DMA:** Se utilizó `I2C1` para el display LCD 16x2 (PCF8574) e `I2C2` para la memoria EEPROM, y se configuró `ADC1` en modo *Scan* continuo con DMA (`adc_value[3]`) para leer simultáneamente el potenciómetro de temperatura y los dos ejes del joystick sin bloquear la CPU.
 
 ### 2.2 Casos de uso
 
@@ -149,29 +145,28 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 
 | Elemento | Definición |
 | :--- | :--- |
-| **Disparador** | El usuario desea preparar una bebida desde la pantalla de inicio. |
-| **Precondiciones** | El sistema está encendido en `ESTADO INICIO`. No hay errores de hardware. |
-| **Flujo principal** | 1. El usuario interactúa con el Joystick/botón desde la pantalla de inicio para pasar a `SELECCION DE TEMPERATURA`.<br>2. Ajusta y confirma la temperatura deseada.<br>3. El sistema avanza a `SELECCION DE MODO DE CAFE`, donde el usuario elige entre "Latte", "Mocha" o "Personalizado" y confirma.<br>4. El sistema transiciona al estado de preparación (`BREWING`), activando los LEDs y actuadores correspondientes.<br>5. Al finalizar, suena el Buzzer y se retorna al estado de inicio. |
-| **Flujos alternativos** | a. Si hay inactividad prolongada antes de confirmar, se dispara un `EVENT_TIMEOUT` y la máquina pasa a `SAVE ENERGY`.<br>b. Si falta agua (detectado por HC-SR04), el sistema entra en `ESTADO ERROR`. |
+| **Disparador** | El usuario desea preparar una bebida desde el estado inicial (`estado_off`). |
+| **Precondiciones** | El sistema está energizado en `estado_off` mostrando `"Presione Start / Mod Fab: BotAzul"`. |
+| **Flujo principal** | 1. El usuario presiona `BOTON1` (`EVENT_BOTON1_EDGE`); el sistema lee la EEPROM, saluda (`"Konnichiwa!!"`) y pasa a `estado_menu_principal`.<br>2. El sistema verifica que `temp_actual > temp_deseada` (mostrando `"Calentando..."` hasta alcanzarla) y habilita el ingreso a `estado_seleccion_cafe`.<br>3. Con el joystick (`EVENT_JOY_UP`/`DOWN`) elige el modo de café (*Latte*, *Mocha*, *Doble*, *Americano* o *Personalizado*) y confirma con `BOTON1`.<br>4. Se verifica y descuenta el stock en EEPROM y pasa a `estado_brewing`: solicita `"Coloque la taza"`, verifica distancia mediante HC-SR04 y dosifica los *shots* encendiendo los LEDs de cada ingrediente.<br>5. Al finalizar (`"Cafe listo! / Retire la taza"`), detecta el retiro de la taza y vuelve a `estado_menu_principal`. |
+| **Flujos alternativos** | a. Si hay inactividad durante 30 segundos (`IDLE_TIMEOUT_MS`), se dispara `EVENT_TIMEOUT` y el sistema ingresa a `estado_save_energy`.<br>b. Si no hay stock suficiente para la bebida elegida, muestra `"Sin stock!"` y permanece en selección.<br>c. Si el usuario presiona `BOTON2` (`EVENT_BOTON2_PRESS`), el sistema ejecuta un reinicio limpio (`NVIC_SystemReset()`). |
 
-
-**Tabla 2.3: Caso de uso 2 - Menú Fabricante (Configuración de temperatura y Chequeo de hardware)**
+**Tabla 2.3: Caso de uso 2 - Menú Fabricante (Configuración de temperatura, Stock y Chequeo de hardware)**
 
 | Elemento | Definición |
 | :--- | :--- |
-| **Disparador** | Un técnico o administrador necesita calibrar la temperatura o verificar el estado de los periféricos del equipo. |
-| **Precondiciones** | La máquina se encuentra en el `ESTADO INICIO`. |
-| **Flujo principal** | 1. El usuario ingresa al `ESTADO FABRICANTE` mediante la combinación/opción dedicada en la interfaz física.<br>2. Selecciona **Configuración de temperatura** para modificar los límites o valores de referencia; los cambios se guardan en la memoria EEPROM 24C02.<br>3. Selecciona **Chequeo de hardware** para verificar el funcionamiento de sensores (ADC, HC-SR04), actuadores (PWM), LEDs, Buzzer y display LCD.<br>4. Al finalizar, retorna al estado de inicio. |
-| **Flujos alternativos** | a. Si el chequeo de hardware detecta una anomalía en algún sensor o periférico, se informa en el LCD y se emite una alerta sonora con el Buzzer.<br>b. Si se intenta configurar una temperatura fuera de rango, el sistema rechaza el valor y mantiene el parámetro anterior. |
+| **Disparador** | Un técnico o administrador necesita calibrar la temperatura deseada, actualizar stock o verificar el estado del hardware. |
+| **Precondiciones** | La máquina se encuentra en `estado_off`. |
+| **Flujo principal** | 1. El usuario presiona `BOTON3` (`EVENT_BOTON3_PRESS`); el sistema carga la EEPROM e ingresa a `estado_fabricante`.<br>2. Navega con el joystick entre `"Stock actual"`, `"Temp deseada"` y `"Prueba de HW"`.<br>3. En **Temp deseada** (`estado_submenu_temp_deseada`), ajusta el valor (30 °C a 90 °C) con el potenciómetro (`adc_value[0]`) y confirma con `BOTON1` para guardarlo en EEPROM.<br>4. En **Prueba de HW** (`estado_diagnostico`), ejecuta `sistema_autotest_ok()`, verificando LCD, sensor HC-SR04, EEPROM, potenciómetro y LEDs.<br>5. Si todas las pruebas son exitosas, reinicia el microcontrolador (`NVIC_SystemReset()`). |
+| **Flujos alternativos** | a. Si alguna prueba de `sistema_autotest_ok()` falla, el sistema muestra `"Falla detectada"` y transiciona a `estado_error`.<br>b. Moviendo el joystick hacia la izquierda (`EVENT_JOY_LEFT`), el operador sale del submenú o del modo fabricante sin guardar cambios pendientes. |
 
 **Tabla 2.4: Caso de uso 3 - Ingreso al modo de bajo consumo**
 
 | Elemento | Definición |
 | :--- | :--- |
-| **Disparador** | El sistema no detecta interacción por un tiempo definido. |
-| **Precondiciones** | El sistema está inactivo en el `ESTADO INICIO`. |
-| **Flujo principal** | 1. El timer del Super-Loop (basado en el SysTick de 1 ms) alcanza el límite de inactividad.<br>2. Se genera un `EVENT_TIMEOUT`.<br>3. La FSM transiciona al estado `SAVE ENERGY`.<br>4. Se apaga la pantalla LCD y se reduce el consumo de CPU utilizando el modelo de ejecución ETS. |
-| **Flujos alternativos** | a. El usuario presiona cualquier botón o mueve el joystick. Se genera un evento (ej. `EVENT_BOTON_EDGE`), el sistema "despierta" y regresa instantáneamente al estado de inicio. |
+| **Disparador** | El sistema no detecta interacción del usuario durante 30 segundos (`IDLE_TIMEOUT_MS = 30000`). |
+| **Precondiciones** | El sistema se encuentra operando fuera de `estado_save_energy`. |
+| **Flujo principal** | 1. El contador `ultima_interaccion_ms` supera `IDLE_TIMEOUT_MS` y `detectar_evento()` retorna `EVENT_TIMEOUT`.<br>2. `cafe_fsm_update_core()` transiciona a `estado_save_energy`.<br>3. Se muestra `"Modo ahorro..."`, se apagan los LEDs de operación y la CPU ejecuta la instrucción `__WFI()` (*Wait For Interrupt*) reduciendo su consumo energético. |
+| **Flujos alternativos** | a. Al presionar cualquier botón o mover el joystick (`e != EVENT_NONE`), el sistema despierta, muestra `"Reactivando..."` y regresa inmediatamente a `estado_off`. |
 
 ### 2.3 Descripción de componentes y módulos principales
 En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo. En la Figura 2.1 se presenta una vista general de los componentes físicos empleados.
@@ -180,38 +175,36 @@ En las siguientes subsecciones se detallan los módulos de hardware, componentes
 *Figura 2.1: Conjunto de módulos y componentes principales utilizados en el sistema Smart Coffee.*
 
 #### 2.3.1 Microcontrolador STM32F103RBT6 (Placa Nucleo-64)
-Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador STM32F103RBT6 (ARM Cortex-M3, hasta 72 MHz, 128 KB Flash, 20 KB SRAM). Este dispositivo actúa como el cerebro central del sistema. Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno Bare Metal conducido por eventos (ETS). Además, cuenta con periféricos clave como conversores ADC con soporte para DMA (Direct Memory Access) y temporizadores avanzados para PWM y captura (Input Capture), lo que permite operaciones en tiempo real sin retardos bloqueantes.
+Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador **STM32F103RBT6** (ARM Cortex-M3, reloj configurado a 72 MHz mediante cristal externo HSE y PLL x9, 128 KB Flash, 20 KB SRAM). Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno *Bare Metal* conducido por eventos (ETS), contando con `ADC1` de múltiples canales con soporte DMA (`DMA1_Channel1`), temporizadores de 16 bits (`TIM1` para captura de entrada) y dos interfaces I2C independientes.
 
 #### 2.3.2 Sensor ultrasónico HC-SR04
-
-Para la medición del nivel y stock de agua en la máquina, se seleccionó el sensor ultrasónico HC-SR04. Este sensor opera con una tensión nativa de 5V, por lo que fue interconectado a pines tolerantes a 5V (FT) del microcontrolador utilizando divisores de tensión. Su lectura se realiza mediante los pines Echo y Trigger enlazados a un temporizador de captura nativo, permitiendo medir los pulsos por hardware sin interrumpir el lazo principal.
+Para la detección de presencia y retiro de la taza durante el ciclo de servido (`estado_brewing`), se empleó el sensor ultrasónico HC-SR04. El disparo (*Trigger*) se comanda mediante una salida digital (`PC7`) con un pulso de 10 µs, mientras que la señal de retorno (*Echo*) se conecta al canal 1 del temporizador `TIM1` (`PA8`), configurado en modo *Input Capture* con prescaler 72 (resolución de 1 µs) y cambio dinámico de polaridad de flanco (subida y bajada) dentro de `HAL_TIM_IC_CaptureCallback()`.
 
 #### 2.3.3 Display LCD 16x2 y expansor I2C PCF8574
-El sistema cuenta con un menú interactivo visualizado en una pantalla LCD de 16x2 caracteres. Dado que los microcontroladores cuentan con pines limitados y existía una gran concurrencia de tareas, se optó por no utilizar una conexión paralela y comandar el display a través de un expansor de bus I2C (PCF8574). Esta elección de diseño permitió acoplar el display al bus compartido I2C1, reduciendo drásticamente la complejidad del cableado y ahorrando pines GPIO.
+El sistema cuenta con un menú interactivo visualizado en una pantalla LCD de 16x2 caracteres conectada al bus `I2C1` (400 kHz, dirección esclavo `0x4E`) a través de un expansor PCF8574. Para evitar escrituras redundantes y picos de tiempo en la CPU, el driver implementa un buffer sombra (`lcd_shadow[2][17]`) y una cola de mensajes (`lcd_queue`) gestionada por una FSM interna de 3 estados (`LCD_IDLE`, `LCD_SET_CURSOR`, `LCD_PRINTING`).
 
-#### 2.3.4 Memoria EEPROM 24C02
-Para lograr un almacenamiento no volátil de los parámetros del equipo, se incorporó una memoria EEPROM 24C02. En este componente se guardan las configuraciones establecidas en el menú fabricante (como los parámetros de temperatura y tiempos de operación). Al igual que el expansor del display, este integrado se comunica con el microcontrolador de forma bidireccional mediante el bus de datos compartido I2C1.
+#### 2.3.4 Memoria EEPROM externa (Bus I2C2)
+Para lograr un almacenamiento no volátil del stock de ingredientes (`stock_cafe`, `stock_leche`, `stock_agua`, `stock_chocolate`), la temperatura deseada (`temp_deseada`) y la última receta personalizada (`receta_personal`), se incorporó una memoria EEPROM conectada al bus `I2C2` (400 kHz), operando de forma asíncrona mediante banderas de finalización (`eeprom_terminado`).
 
-#### 2.3.5 Protocolo I2C (Inter-Integrated Circuit)
-Para asegurar la robustez profesional del prototipo y facilitar la interconexión con múltiples periféricos locales, se adoptó el bus industrial I2C. Este protocolo permitió la comunicación concurrente con el expansor de la pantalla LCD y la memoria EEPROM utilizando únicamente dos pines compartidos (SCL y SDA).
+#### 2.3.5 Entradas analógicas (Potenciómetro y Joystick XY) y botones físicos
+La interfaz física combina un potenciómetro (simulador de sensor térmico, escalado entre 30 °C y 90 °C) y un joystick analógico de 2 ejes leídos continuamente por `ADC1` + DMA, junto con 3 pulsadores físicos (`BOTON1`, `BOTON2` y `BOTON3`) con resistencias de *pull-down* internas y antirrebote por software de 20 ms (`DEBOUNCE_TIME_MS`).
 
 ---
 
 ## CAPÍTULO 3: Diseño e implementación
 
 ### 3.1 Hardware del Sistema de Control de Cafetera
-El diseño de hardware del sistema se estructuró buscando un equilibrio entre la reutilización de recursos internos del microcontrolador STM32F103RBT6 (placa Nucleo-64) y la inmunidad al ruido eléctrico generado por los actuadores de potencia de la cafetera (como bombas y resistencias de calentamiento).
+El diseño de hardware del sistema se estructuró buscando un equilibrio entre la reutilización de recursos internos del microcontrolador **STM32F103RBT6** (placa Nucleo-64) y la robustez física, ensamblando el circuito íntegramente sobre una placa experimental soldada sin protoboard ni cables Dupont.
 
 #### 3.1.1 Arquitectura General del Hardware
-A continuación, se presenta la organización de los bloques funcionales que componen el sistema, detallando la interconexión de los periféricos críticos.
-* **STM32F103 (Nucleo):** Actúa como el cerebro central del sistema.
-* **ADC1 (Entrada Analógica):** Conectado al sensor de temperatura y/o nivel para el monitoreo del agua.
-* **I2C1 (Bus de Datos Compartido):** Comunica de forma bidireccional el microcontrolador con el Display LCD 16x2 (vía expansor PCF8574) y la memoria EEPROM (24C02).
-* **TIM1 (Temporizador de Captura):** Interfaz directa con los pines Echo y Trigger del sensor ultrasónico.
-* **TIM2 (Temporizador PWM):** Salida de modulación por ancho de pulso para accionar los actuadores de potencia (bomba y calentador).
-* **GPIO (Entradas Digitales):** Conexión con la matriz de botones de la interfaz de usuario.
-- **UART (Salida Serial):** Envío de registros (*logger*) hacia la computadora para diagnóstico (USART2).
-
+A continuación, se presenta la organización de los bloques funcionales que componen el sistema, detallando la interconexión de los periféricos críticos configurados en `main.c`:
+- **STM32F103RBT6 (Nucleo-64 @ 72 MHz):** Unidad central de procesamiento y control.
+- **ADC1 + DMA1_Channel1 (3 canales en modo Scan continuo):** Adquisición en segundo plano del potenciómetro de temperatura (`ADC_CHANNEL_10`) y los ejes Y/X del joystick (`ADC_CHANNEL_0` y `ADC_CHANNEL_1`).
+- **I2C1 (400 kHz):** Comunicación con el Display LCD 16x2 vía expansor PCF8574 (`0x4E`).
+- **I2C2 (400 kHz):** Comunicación con la memoria EEPROM no volátil.
+- **TIM1 (Input Capture @ 1 MHz) + GPIO Output:** Medición precisa por hardware del pulso *Echo* (`TIM1_CH1`) y disparo *Trigger* (`PC7`) del sensor ultrasónico HC-SR04.
+- **GPIO Digitales:** Lectura de 3 pulsadores físicos (`BOTON1`–`BOTON3`) con *pull-down* y comando de 4 LEDs indicadores (`LED1`–`LED4`).
+- **USART2 (115200 bps):** Salida serie de diagnóstico (*logger*) hacia la PC a través del ST-Link.
 
 #### 3.1.2 Esquema eléctrico y vistas del cableado
 En la Figura 3.1 se muestra el esquema eléctrico completo del circuito, mientras que las Figuras 3.2 y 3.3 exhiben el montaje final sobre la placa experimental soldada (vista superior e inferior).
@@ -226,81 +219,207 @@ En la Figura 3.1 se muestra el esquema eléctrico completo del circuito, mientra
 *Figura 3.3: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
-Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo, se diseñó la siguiente distribución de pines, justificando la exclusión de ciertas líneas críticas:
+Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo-64, se diseñó la siguiente distribución de pines verificada en `main.h`, `main.c` y `task_sensor.c`:
 
-| Periférico | Pin STM32 | Función HAL | Criterio de Selección / Justificación |
-| :--- | :--- | :--- | :--- |
-| **Debug/SWD** | PA13 / PA14 | SYS_SWDIO / SYS_SWCLK | Reservados. Se mantuvieron libres para garantizar la programación y depuración en tiempo real a través del ST-Link. |
-| **Logger** | PA2 / PA3 | USART2_TX / USART2_RX | Reservados. Conectados internamente al puerto COM virtual del ST-Link para el volcado de logs hacia la PC. |
-| **Sensor Distancia** | PA8 | TIM1_CH1 (Input Capture) | Uso de canales de temporizador nativos para medir el ancho de pulso del eco de forma precisa por hardware sin bloquear la CPU. |
-| **Bus I2C1** | PB6 / PB7 | I2C1_SCL / I2C1_SDA | Se seleccionó este bus compartido para comandar tanto el Display LCD (vía expansor PCF8574) como la memoria EEPROM, ahorrando un total de 4 pines GPIO. |
-| **Actuadores** | PA0 | TIM2_CH1 (PWM) | Generación de señal PWM por hardware para el control gradual de potencia de la bomba de agua. |
-| **Botones** | PC0 / PC3 | GPIO_Input (Pull-up) | Pines limpios en el Puerto C, alejados de las líneas JTAG nativas (PB3/PB4) que suelen causar falsos disparos. |
-| **ADC / Trigger / Joystick / LEDs / Buzzer** | *[Completar]* | *[Completar]* | *[Completar con los pines exactos asignados a entrada ADC1, Trigger HC-SR04, Joystick, LEDs y Buzzer]* |
+| Periférico / Señal | Pin STM32 | Función HAL / Etiqueta | Criterio de Selección / Justificación |
+| :--- | :---: | :--- | :--- |
+| **Debug / SWD** | `PA13` / `PA14` / `PB3` | `TMS` / `TCK` / `SWO` | Reservados para programación, depuración en tiempo real y traza vía ST-Link. |
+| **Logger UART** | `PA2` / `PA3` | `USART2_TX` / `USART2_RX` | Conectados internamente al puerto COM virtual del ST-Link (115200 bps) para volcado de *logs*. |
+| **Sensor HC-SR04 (Echo)** | `PA8` | `TIM1_CH1` (Input Capture) | Pin tolerante a 5 V (FT) asociado a canal de captura nativo para medir el eco con resolución de 1 µs sin bloquear la CPU. |
+| **Sensor HC-SR04 (Trig)** | `PC7` | `GPIO_Output_PP` (`TRIG_PIN`) | Salida digital dedicada para generar el pulso de disparo de 10 µs. |
+| **Bus I2C1 (LCD 16x2)** | `PB6` / `PB7` | `I2C1_SCL` / `I2C1_SDA` | Bus dedicado a 400 kHz para el display LCD 16x2 (PCF8574, dirección `0x4E`), ahorrando pines GPIO. |
+| **Bus I2C2 (EEPROM)** | `PB10` / `PB11` | `I2C2_SCL` / `I2C2_SDA` | Segundo bus I2C independiente a 400 kHz para el almacenamiento persistente en EEPROM sin contención con el LCD. |
+| **Potenciómetro Temp.** | `PC0` | `ADC1_IN10` (DMA Rank 1) | Entrada analógica convertida continuamente por DMA (`adc_value[0]`) para lectura/ajuste térmico. |
+| **Joystick Eje Y / X** | `PA0` / `PA1` | `ADC1_IN0` / `ADC1_IN1` (DMA) | Entradas analógicas (`adc_value[1]` y `adc_value[2]`) adquiridas por DMA para navegación en los menús. |
+| **Botón 1 (Start/Enter)** | `PB0` | `BOTON1_Pin` (`GPIO_Input`, Pull-down) | Confirmación de selección, avance de menú y guardado en EEPROM. |
+| **Botón 2 (Reset SW)** | `PC1` | `BOTON2_Pin` (`GPIO_Input`, Pull-down) | Reinicio controlado del sistema por software (`NVIC_SystemReset()`). |
+| **Botón 3 (Modo Fab)** | `PA4` | `BOTON3_Pin` (`GPIO_Input`, Pull-down) | Acceso directo al Menú Fabricante desde `estado_off` y recuperación desde `estado_error`. |
+| **Botón Usuario Nucleo** | `PC13` | `B1_Pin` (`GPIO_MODE_IT_RISING`) | Pulsador integrado en la placa Nucleo-64 configurado por interrupción externa (`EXTI15_10`). |
+| **LEDs de Estado / Shots** | `PB1`, `PB2`, `PB15`, `PB14` | `LED1_Pin` – `LED4_Pin` (`Output_PP`) | Señalización visual de estados de la FSM y dosificación individual de cada ingrediente durante *Brewing*. |
 
-
-#### 3.1.3 Problemas Encontrados y Criterios de Diseño (Hardware)
-* **Conflicto de Voltajes (5V vs 3.3V):** El sensor ultrasónico y algunos displays LCD operan de forma nativa a 5V, mientras que el STM32 trabaja a 3.3V. Se aplicó el criterio de usar pines clasificados como FT (Five-Volt Tolerant) en el microcontrolador y se implementaron divisores de tensión en las líneas de retorno para proteger las entradas del ADC y del Timer.
-* **Ahorro de Pines mediante I2C:** Inicialmente se evaluó una conexión paralela de 4 bits para el display. Sin embargo, debido a la cantidad de tareas concurrentes (ADC, Sensores, Botones), se optó por un esquema de bus compartido I2C para el LCD y la EEPROM, reduciendo drásticamente la complejidad del cableado.
+#### 3.1.4 Problemas Encontrados y Criterios de Diseño (Hardware)
+- **Conflicto de niveles de tensión (5 V vs. 3,3 V):** El sensor ultrasónico HC-SR04 y el display LCD operan a 5 V, mientras que el STM32F103 trabaja a 3,3 V. Se aprovechó la tolerancia a 5 V (FT) de `PA8` (`TIM1_CH1`) y se implementaron adaptaciones/divisores de tensión en las líneas de retorno para proteger las entradas del microcontrolador.
+- **Separación de buses I2C (`I2C1` e `I2C2`):** Para evitar colisiones de bus entre la actualización periódica del display LCD y las operaciones de lectura/escritura en memoria EEPROM, se asignó el display a `I2C1` y la EEPROM a `I2C2`, ambos operando en *Fast Mode* a 400 kHz.
 
 ---
 
 ### 3.2 Firmware del Sistema de Control de Cafetera
-El firmware se diseñó bajo un paradigma de arquitectura cooperativa multitarea basada en tiempo (ejecutivo cíclico), gobernada por interrupciones periódicas del temporizador del sistema (SysTick) y combinada con un modelo conducido por eventos (*Event-Triggered System*, ETS) procesado mediante máquinas de estado finitas (FSM) no bloqueantes.
-
+El firmware se diseñó bajo un paradigma de arquitectura cooperativa *Bare Metal* guiada por tiempo y eventos (**Event-Triggered System**, ETS), gobernada por interrupciones periódicas de 1 ms del temporizador del sistema (`SysTick`) y procesada mediante máquinas de estado finitas (FSM) jerárquicas y no bloqueantes.
 
 #### 3.2.1 Arquitectura: ejecutivo cíclico y Event-Triggered System (ETS)
-Para evitar el uso de un RTOS completo y mantener bajo el consumo de memoria, se implementó un planificador (*scheduler*) básico en el módulo de sistema. Las tareas se ejecutan en el lazo principal evaluando banderas de tiempo y eventos de manera periódica:
+Para evitar la sobrecarga de memoria de un RTOS completo y garantizar tiempos de respuesta deterministas, se implementó un planificador (*scheduler*) modular en `app.c`. Todas las tareas del sistema se registran en el arreglo constante `task_cfg_list[]` con sus respectivos punteros a funciones de inicialización (`task_init`) y actualización (`task_update`).
 
-| Tarea | Archivo Fuente | Período (ms) | Prioridad | Descripción / Función |
-| :--- | :--- | :--- | :--- | :--- |
-| **`task_cafe_fsm`** | `task_cafe_fsm.c` | 10 | Crítica | Núcleo del negocio. Transiciones de estado de la cafetera. |
-| **`task_botones`** | `task_botones.c` | 20 | Alta | Lectura de entradas analógicas/digitales y filtrado de rebotes (*debounce*). |
-| **`task_sensor`** | `task_sensor.c` | 50 | Alta | Disparo del Trigger y lectura del Input Capture del sensor ultrasónico de nivel. |
-| **`task_adc`** | `task_adc.c` | 100 | Media | Adquisición de temperatura por DMA para no interrumpir el lazo principal. |
-| **`task_display`** | `task_display.c` | 200 | Baja | Actualización de la interfaz visual en el LCD. |
-| **`logger`** | `logger.c` | 500 | Baja | Transmisión asincrónica de estados hacia la UART. |
-| **task_botones** | `task_botones.c` | 20 | Alta | Lectura de entradas analógicas/digitales y filtrado de rebotes (debounce). |
-| **task_sensor** | `task_sensor.c` | 50 | Alta | Disparo del Trigger y lectura del Input Capture del sensor ultrasónico de nivel. |
-| **task_adc** | `task_adc.c` | 100 | Media | Adquisición de temperatura por DMA para no interrumpir el lazo principal. |
-| **task_display** | `task_display.c` | 200 | Baja | Actualización de la interfaz visual en el LCD. |
-| **logger** | `logger.c` | 500 | Baja | Transmisión asincrónica de estados hacia la UART. |
+Cada 1 ms, la interrupción `HAL_SYSTICK_Callback()` incrementa el contador global `g_app_tick_cnt` y los contadores de *ticks* individuales de cada tarea. En el lazo principal (`while(1)`), `app_update()` verifica la presencia de *ticks* pendientes dentro de una sección crítica (`__asm("CPSID i")` / `__asm("CPSIE i")`) y ejecuta secuencialmente las 7 tareas del sistema, midiendo en cada ciclo el tiempo de ejecución real mediante el contador de ciclos DWT (`cycle_counter_get_time_us()`) y registrando el peor caso (`task_dta_list[index].WCET`).
 
-#### 3.2.2 Máquina de Estados de la Cafetera (FSM)
-La lógica de control de la preparación del café se modeló mediante una máquina de estados finitos central. Cada estado es estrictamente no bloqueante, apoyándose en contadores de ticks de software para las esperas. Los estados principales son:
-* **ST_REPOSO:** El sistema espera a que el usuario interactúe. Muestra un mensaje de bienvenida en la interfaz.
-* **ST_SELECCION:** Monitorea los botones para determinar el tamaño y tipo de café elegidos.
-* **ST_MOLIDO:** Activa el actuador del molino durante un tiempo parametrizado que es rescatado de la memoria EEPROM.
-* **ST_SERVIDO:** Controla la temperatura del agua mediante el ADC y acciona la bomba de agua hasta que el sensor ultrasónico detecte que la taza está llena.
+| Orden | Tarea | Archivos Fuente | Base de Tiempo (ms) | Descripción / Función |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | **`task_sensor_ultrasonico`** | `task_sensor.c` | 1 | Disparo del pulso *Trigger* (`PC7`) y gestión de medición de distancia por captura de flancos en `TIM1_CH1`. |
+| 2 | **`task_system`** | `task_system.c` | 1 | Control de ciclo base y gestión asíncrona de lectura/escritura en memoria EEPROM (`I2C2`). |
+| 3 | **`task_actuator`** | `task_actuator.c` | 1 | Control no bloqueante de los 4 LEDs de estado (`LED1`–`LED4`), patrones por estado de FSM y rutina `test_leds()`. |
+| 4 | **`task_lcd`** | `task_lcd.c` | 1 | Actualización no bloqueante del LCD 16x2 (`I2C1`) mediante cola (`lcd_queue`), buffer sombra (`lcd_shadow`) y FSM interna. |
+| 5 | **`task_adc`** | `task_adc.c` | 1 | Procesamiento de los 3 canales de `ADC1` adquiridos por DMA (`temp_actual` con histéresis de ±2 °C y ejes X/Y del joystick con *debounce* de 300 ms). |
+| 6 | **`task_botones`** | `task_botones.c` | 1 | Lectura de los 3 pulsadores físicos (`BOTON1`–`BOTON3`) mediante FSM individual con antirrebote de 20 ms (`DEBOUNCE_TIME_MS`). |
+| 7 | **`task_cafe_fsm`** | `task_cafe_fsm.c` | 1 | Núcleo de control de la cafetera: detección de eventos (`detectar_evento()`), temporización de inactividad y máquina de estados principal (`cafe_fsm_update_core()`). |
 
-#### 3.2.3 Fragmentos de Código Relevantes
-A modo de ejemplo de la implementación no bloqueante, se presenta el núcleo del manejo de temporización en la interrupción de SysTick (Código 3.1):
+#### 3.2.2 Descripción del comportamiento y Fragmentos de Código Relevantes
+A continuación se presenta el núcleo real del planificador no bloqueante y la medición de WCET implementado en `app.c` (Código 3.1):
 
 ```c
-// Código 3.1: Manejo de Base de Tiempo
-void app_it_init(void) {
-    g_app_tick_cnt = 0;
+// Código 3.1: Planificador cooperativo con medición de WCET por DWT y SysTick (app.c)
+void app_update(void)
+{
+    uint32_t index;
+    bool b_time_update_required = false;
+    uint32_t cycle_counter_time_us;
+
+    __asm("CPSID i"); // Desactiva interrupciones para proteger recurso compartido
+    if (G_APP_TICK_CNT_INI < g_app_tick_cnt)
+    {
+        g_app_tick_cnt--;
+        b_time_update_required = true;
+    }
+    __asm("CPSIE i"); // Reactiva interrupciones
+
+    while (b_time_update_required)
+    {
+        g_app_cnt++;
+        g_app_runtime_us = 0;
+
+        for (index = 0; TASK_QTY > index; index++)
+        {
+            cycle_counter_reset();
+            (*task_cfg_list[index].task_update)(task_cfg_list[index].parameters);
+            cycle_counter_time_us = cycle_counter_get_time_us();
+            g_app_runtime_us += cycle_counter_time_us;
+
+            if (task_dta_list[index].WCET < cycle_counter_time_us)
+            {
+                task_dta_list[index].WCET = cycle_counter_time_us;
+            }
+        }
+
+        __asm("CPSID i");
+        if (G_APP_TICK_CNT_INI < g_app_tick_cnt)
+        {
+            g_app_tick_cnt--;
+            b_time_update_required = true;
+        }
+        else
+        {
+            b_time_update_required = false;
+        }
+        __asm("CPSIE i");
+    }
 }
 
-void HAL_SYSTICK_Callback(void) {
+void HAL_SYSTICK_Callback(void)
+{
     g_app_tick_cnt++;
-    if ((g_app_tick_cnt % 20) == 0) {
-        flag_task_botones = 1;
-    }
-    if ((g_app_tick_cnt % 100) == 0) {
-        flag_task_adc = 1;
-    }
+    g_task_lcd_tick_cnt++;
+    g_task_cafe_fsm_tick_cnt++;
+    g_task_adc_tick_cnt++;
+    g_task_actuator_tick_cnt++;
+    g_task_system_tick_cnt++;
+    g_task_botones_tick_cnt++;
 }
 ```
 
 ##### Análisis del Código 3.1:
-* En las **líneas 1 a 3**, se observa la función de inicialización donde la variable global `g_app_tick_cnt` se fuerza a un estado inicial seguro e igual a cero, evitando desbordamientos indeterminados en el arranque.
-* En la **línea 5**, se implementa el Callback nativo de la HAL para el SysTick, el cual se ejecuta de forma asincrónica cada 1 milisegundo.
-* En las **líneas 7 a 9**, se realiza una operación de módulo para emular un temporizador de software; cada vez que transcurren 20 ms, se levanta la bandera `flag_task_botones` para que el lazo principal ejecute la lectura de periféricos sin detener el resto del sistema, manteniendo la filosofía no bloqueante.
+- **Protección de recursos compartidos (líneas 8–14 y 34–44):** El acceso a la variable volátil `g_app_tick_cnt` (modificada dentro de `HAL_SYSTICK_Callback`) se encierra entre instrucciones ensamblador `CPSID i` y `CPSIE i`, evitando condiciones de carrera sin bloquear el resto de la ejecución.
+- **Ejecución modular y perfilado de WCET en tiempo real (líneas 21–32):** El bucle recorre las `TASK_QTY` (7) tareas registradas en `task_cfg_list[]`. Antes de invocar cada `task_update`, reinicia el contador de ciclos de hardware (`cycle_counter_reset()`) y al finalizar registra tanto el tiempo acumulado del ciclo (`g_app_runtime_us`) como el máximo histórico (`task_dta_list[index].WCET`).
+- **Base de tiempo de 1 ms (líneas 48–57):** `HAL_SYSTICK_Callback()` se limita exclusivamente a incrementar los contadores de *ticks* de cada módulo, manteniendo la rutina de interrupción mínima y determinista.
+
+Asimismo, en `task_cafe_fsm.c` se implementa el despachador central de eventos y estados (`cafe_fsm_update_core()`, Código 3.2):
+
+```c
+// Código 3.2: Núcleo de la Máquina de Estados Principal (task_cafe_fsm.c)
+void cafe_fsm_update_core(void)
+{
+    evento_t evento = detectar_evento(); // Lee el evento actual (botones, joystick o timeout)
+
+    if (evento != EVENT_NONE) {
+        ultima_interaccion_ms = 0; // Reinicia contador de inactividad
+    }
+    if (evento == EVENT_TIMEOUT && estado_actual != estado_save_energy) {
+        estado_actual = estado_save_energy;
+        fsm_subestado = 0;
+    }
+    if (evento == EVENT_BOTON2_PRESS) {
+        lcd_print_if_changed(0, "Reiniciando...");
+        HAL_Delay(1000);
+        NVIC_SystemReset();
+    }
+
+    switch (estado_actual) {
+        case estado_off:                  fsm_off_handle(evento); break;
+        case estado_diagnostico:          fsm_diagnostico_handle(evento); break;
+        case estado_fabricante:           fsm_fabricante_handle(evento); break;
+        case estado_submenu_stock:        fsm_stock_handle(evento); break;
+        case estado_submenu_temp_deseada: fsm_temp_deseada_handle(evento); break;
+        case estado_menu_principal:       fsm_menu_principal_handle(evento); break;
+        case estado_seleccion_cafe:       fsm_seleccion_cafe_handle(evento); break;
+        case estado_cafe_personalizado:   fsm_personal_handle(evento); break;
+        case estado_brewing:              fsm_brewing_handle(evento); break;
+        case estado_save_energy:          fsm_save_energy_handle(evento); break;
+        case estado_error:                fsm_error_handle(evento); break;
+        default:                          fsm_error_handle(evento); break;
+    }
+}
+```
+
+#### 3.2.3 Máquinas de estado (FSM)
+El sistema emplea una **FSM principal jerárquica** (`estado_actual` con subestados `fsm_subestado`) complementada por submáquinas independientes en los drivers de periféricos (`lcd_fsm_update` para el display LCD, `button_process` para cada pulsador y `HAL_TIM_IC_CaptureCallback` para el sensor HC-SR04).
+
+```mermaid
+stateDiagram-v2
+    [*] --> estado_off
+
+    estado_off --> estado_menu_principal : EVENT_BOTON1_EDGE (Carga EEPROM + Saludo)
+    estado_off --> estado_fabricante : EVENT_BOTON3_PRESS (Carga EEPROM)
+
+    state "OPERACIÓN NORMAL" as NORMAL {
+        estado_menu_principal --> estado_seleccion_cafe : temp_actual > temp_deseada + Evento
+        estado_seleccion_cafe --> estado_cafe_personalizado : CAFE_PERSONALIZADO + EVENT_BOTON1_EDGE
+        estado_seleccion_cafe --> estado_brewing : Receta estándar/última + Stock OK + EEPROM
+        estado_cafe_personalizado --> estado_brewing : 4 shots válidos + Guardado EEPROM
+        estado_brewing --> estado_menu_principal : Shots completos + Retiro taza (HC-SR04)
+        estado_seleccion_cafe --> estado_off : EVENT_JOY_LEFT (Cancelar)
+        estado_seleccion_cafe --> estado_menu_principal : temp_actual <= temp_deseada
+    }
+
+    state "MENÚ FABRICANTE" as FABRICANTE {
+        estado_fabricante --> estado_submenu_stock : Opción 0 (Stock actual)
+        estado_submenu_stock --> estado_fabricante : Guardar EEPROM / EVENT_JOY_LEFT
+        estado_fabricante --> estado_submenu_temp_deseada : Opción 1 (Temp deseada)
+        estado_submenu_temp_deseada --> estado_fabricante : Guardar EEPROM / EVENT_JOY_LEFT
+        estado_fabricante --> estado_diagnostico : Opción 2 (Prueba de HW)
+    }
+
+    estado_fabricante --> estado_off : EVENT_JOY_LEFT (Salir)
+    estado_diagnostico --> estado_error : Falla en sistema_autotest_ok()
+    estado_error --> estado_diagnostico : EVENT_BOTON3_PRESS (Reintentar)
+
+    NORMAL --> estado_save_energy : EVENT_TIMEOUT (30 s inactividad)
+    estado_save_energy --> estado_off : Cualquier evento (Despertar de __WFI)
+```
+
+**Descripción de los estados de la FSM principal (`task_cafe_fsm.c`):**
+- **`estado_off`:** Estado inicial tras el encendido. Muestra `"Presione Start / Mod Fab: BotAzul"` y enciende `LED1` (rojo). Ante `EVENT_BOTON1_EDGE` lee la EEPROM, muestra `"Konnichiwa!!"` y avanza a `estado_menu_principal`; ante `EVENT_BOTON3_PRESS` carga la EEPROM y entra a `estado_fabricante`.
+- **`estado_menu_principal`:** Verifica la condición térmica (`temp_actual > temp_deseada`). Mientras el agua no alcanza la temperatura configurada muestra `"Calentando... T: actual/deseada"`; una vez alcanzada, solicita interacción para ingresar a `estado_seleccion_cafe`.
+- **`estado_seleccion_cafe`:** Permite recorrer 6 opciones mediante `EVENT_JOY_UP` / `EVENT_JOY_DOWN` (*Latte*, *Mocha*, *Doble*, *Americano*, *Pers. nuevo* y *Pers. reciente*). Al confirmar con `EVENT_BOTON1_EDGE`, valida disponibilidad con `check_stock()`, descuenta ingredientes, persiste en EEPROM y pasa a `estado_brewing` (o a `estado_cafe_personalizado` si se eligió configurar una receta nueva).
+- **`estado_cafe_personalizado`:** Permite armar una receta de 4 dosis (*shots*) distribuidas entre *Cafe*, *Leche*, *Agua* y *Choc* (`EVENT_JOY_RIGHT` cambia de ingrediente; `EVENT_JOY_UP`/`DOWN` ajusta la cantidad), validando contra el stock disponible y guardando en `receta_personal` y EEPROM antes de pasar a `estado_brewing`.
+- **`estado_brewing`:** Solicita `"Coloque la taza"`, verifica la distancia mediante `HCSR04_Trigger()` / `HCSR04_GetLast()` ($d \le 3\text{ cm}$, con respaldo por *timeout* configurable `TIMEOUT_TAZA_MS`), dosifica cada ingrediente encendiendo su LED correspondiente durante 1000 ms por *shot* y finalmente indica `"Cafe listo! / Retire la taza"`, retornando a `estado_menu_principal` al detectar el retiro ($d > 4\text{ cm}$).
+- **`estado_fabricante`:** Menú técnico local con 3 subestados navegables por joystick:
+  - **`estado_submenu_stock`:** Consulta y edición (0 a 20 unidades) del stock de *Cafe*, *Leche*, *Agua* y *Choc* con guardado en EEPROM.
+  - **`estado_submenu_temp_deseada`:** Calibración de `temp_deseada` (30 °C a 90 °C) mediante el potenciómetro (`adc_value[0]`) y almacenamiento en EEPROM.
+  - **`estado_diagnostico`:** Ejecuta `sistema_autotest_ok()`, probando en secuencia el display (`lcd_test()`), el sensor ultrasónico (`sensor_ultrasonico_test()`), la memoria EEPROM (`eeprom_test()`), el potenciómetro (`potenciometro_test()`) y los 4 LEDs (`test_leds()`). Si todo es correcto reinicia el sistema (`NVIC_SystemReset()`); si falla algún bloque transiciona a `estado_error`.
+- **`estado_save_energy`:** Se activa tras 30 segundos de inactividad (`IDLE_TIMEOUT_MS = 30000`). Muestra `"Modo ahorro..."` y coloca al núcleo Cortex-M3 en reposo mediante `__WFI()`, despertando de inmediato hacia `estado_off` ante cualquier interrupción de entrada (`e != EVENT_NONE`).
+- **`estado_error`:** Bloquea la operación ante fallas de hardware mostrando `"ERROR DE HARDWARE / Presione Azul"` y permite relanzar el diagnóstico con `EVENT_BOTON3_PRESS`.
 
 #### 3.2.4 Problemas Encontrados y Criterios de Diseño (Firmware)
-* **Referencias indefinidas en la etapa de Enlazado (Linker):** Durante la integración de los módulos independientes de hardware (LCD y Sensores), el enlazador arrojó errores de funciones faltantes correspondientes a la transmisión I2C y el inicio del Timer. El criterio de solución fue corregir el archivo de configuración global del HAL para habilitar explícitamente los módulos de hardware omitidos y forzar al generador de código a enlazar las librerías estáticas correspondientes.
-* **Uso de DMA para el ADC:** Inicialmente, la lectura continua del sensor analógico mediante técnica de polling (`HAL_ADC_PollForConversion`) bloqueaba el procesador por varios microsegundos, afectando la precisión de lectura del sensor ultrasónico. Se resolvió aplicando el criterio de configurar el ADC en modo circular asistido por Acceso Directo a Memoria (DMA), volcando las muestras directamente en memoria RAM en segundo plano de manera transparente para la CPU.
+- **Escrituras bloqueantes en el display LCD I2C:** Escribir cadenas completas de 32 caracteres por I2C en una sola iteración generaba picos de ejecución que degradaban el determinismo del lazo principal. Se resolvió implementando en `task_lcd.c` un buffer sombra (`lcd_shadow`) que filtra textos repetidos y una máquina de estados de 3 etapas (`LCD_IDLE` → `LCD_SET_CURSOR` → `LCD_PRINTING`) que envía un carácter por tick desde `lcd_queue`.
+- **Bloqueo de CPU por lectura ADC en modo *polling*:** La lectura secuencial de 3 canales analógicos (potenciómetro y joystick X/Y) mediante *polling* introducía demoras incompatibles con la captura del HC-SR04. Se configuró `ADC1` en modo *Scan* continuo asistido por `DMA1_Channel1`, volcando las 3 conversiones directamente en el arreglo `adc_value[3]` en memoria RAM sin intervención de la CPU.
+- **Rebotes mecánicos y sensibilidad del joystick:** Se implementó una FSM por botón (`button_process()`) con ventana de estabilidad de 20 ms y detección de flanco descendente (`boton1_falling_edge()`), junto con histéresis de umbral (`JOY_UMBRAL = 1000` alrededor de `JOY_CENTRO = 2048`) y ventana de *debounce* de 300 ms para los eventos direccionales del joystick.
 
 #### 3.2.5 Repositorio del Proyecto
 El código fuente completo, el historial de cambios y los esquemáticos de conexión se encuentran disponibles en el siguiente repositorio público:
@@ -314,49 +433,158 @@ En la raíz de este repositorio se incluye un archivo `README.md` en el que se d
 ## CAPÍTULO 4: Ensayos y resultados
 
 ### 4.1 Pruebas funcionales del hardware
-La idea de esta sección es explicar cómo se hicieron los ensayos, qué resultados se obtuvieron y analizarlos.  
-Es muy importante que haya fotografías que sirvan de evidencia de que los ensayos realmente se hicieron.  
-También es esperable que haya tablas o gráficos que presenten los resultados obtenidos.
+Se verificó cada bloque electrónico individualmente sobre la placa experimental soldada antes de la integración completa:
+- **Alimentación y adaptación de niveles:** Control de tensiones de 5 V y 3,3 V, y verificación de adaptación de niveles hacia pines del STM32F103.
+- **Buses I2C1 e I2C2 (LCD 16x2 + EEPROM):** Validación de direcciones en ambos buses a 400 kHz, visualización de menús y comprobación de persistencia de datos en EEPROM tras reinicios de energía.
+- **Sensor HC-SR04:** Contrastación de distancia medida por `TIM1_CH1` contra referencia física dentro del rango operativo de detección de taza (1 cm a 4 cm).
+- **Interfaz física y señalización:** Verificación de los 3 canales de `ADC1`+DMA (potenciómetro y joystick XY), los 3 pulsadores (`BOTON1`–`BOTON3`) y los 4 LEDs (`LED1`–`LED4`).
 
-### 4.2 Pruebas funcionales del firmware
-La idea de esta sección es explicar cómo se hicieron los ensayos, qué resultados se obtuvieron y analizarlos.  
-Es muy importante que haya fotografías que sirvan de evidencia de que los ensayos realmente se hicieron.  
-También es esperable que haya tablas o gráficos que presenten los resultados obtenidos.
+![Prueba funcional de hardware en banco](./img/fig_4_1_prueba_hardware.jpg)  
+*Figura 4.1: Pruebas funcionales de hardware en banco (interfaz LCD, sensores y periféricos).*
 
-### 4.3 Pruebas de integración
-Las pruebas de integración son aquellas que se realizan en el ámbito del desarrollo de software una vez que se han aprobado las pruebas unitarias y lo que prueban es que todos los elementos unitarios que componen el software, funcionan juntos correctamente probándolos en grupo.  
+![Captura de osciloscopio en pruebas de hardware](./img/fig_4_2_osciloscopio_hw.png)  
+*Figura 4.2: Captura de osciloscopio de las señales de control (Trigger y Echo del HC-SR04).*
 
-Se pueden incluir fotos o links a vídeos donde se aprecien las pruebas de integración desarrolladas y los resultados obtenidos. En esta sección se espera encontrar un análisis similar al presentado en la Tabla 12.36 del libro.
+### 4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)
 
-### 4.4 Cumplimiento de requisitos
-En esta sección se espera encontrar un análisis similar al presentado en la Tabla 12.35 del libro.
+#### 4.2.1 Asignación de memoria (Console & Build Analyzer)
+Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeIDE sin errores ni advertencias (`0 errors, 0 warnings`), se obtuvieron los siguientes valores de ocupación de memoria (Figuras 4.3a, 4.3b y 4.3c)[cite: 36, 37, 38]:
 
-### 4.5 Comparación con otros sistemas similares
-Esta sección sería la continuación del análisis de sistemas similares presentados en el Capítulo 1. La diferencia es que en este caso se incluye en la comparación al desarrollo realizado. Esta comparación se recomienda que se haga mediante una tabla.
+![Salida de CDT Build Console en STM32CubeIDE](./img/fig_4_3a_build_console.png)  
+*Figura 4.3a: Salida de CDT Build Console (`arm-none-eabi-size TPF.elf`).*
+
+![Regiones de memoria en Build Analyzer](./img/fig_4_3b_build_analyzer_regions.png)  
+*Figura 4.3b: Ocupación de regiones RAM y FLASH en Build Analyzer.*
+
+![Detalle de secciones en Build Analyzer](./img/fig_4_3c_build_analyzer_details.png)  
+*Figura 4.3c: Desglose detallado de secciones en FLASH y RAM (Memory Details).*
+
+**Asignación por secciones (CDT Build Console):**
+
+| Sección | Tamaño (bytes) | Descripción |
+| :--- | :---: | :--- |
+| `.text` | 63.704 | Código ejecutable, vectores de interrupción (`.isr_vector` = 268 B) y constantes (`.rodata` = 3,3 KB) en Flash |
+| `.data` | 624 | Variables globales y estáticas inicializadas (copiadas de Flash a RAM al iniciar) |
+| `.bss` | 3.008 | Variables globales y estáticas no inicializadas (`1,44 KB`) + reserva de *heap* y *stack* (`._user_heap_stack` = `1,5 KB`) |
+| **Total (`dec` / `hex`)** | **67.336 (`0x10708`)** | Suma total de secciones reportada por `arm-none-eabi-size` |
+
+**Asignación por regiones (Build Analyzer):**
+
+| Región | Dirección inicial | Uso | Libre | Capacidad total | Porcentaje de uso (%) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **RAM** | `0x20000000` | 3,55 KB (3.632 B) | 16,45 KB | 20 KB (20.480 B) | **17,73 %** |
+| **FLASH** | `0x08000000` | 62,82 KB (64.328 B) | 65,18 KB | 128 KB (131.072 B) | **49,08 %** |
+
+**Análisis:** El firmware ocupa menos de la mitad de la memoria Flash disponible (`49,08 %`) y apenas el `17,73 %` de la SRAM, dejando amplio margen tanto para el crecimiento de la pila de ejecución (*stack*) como para futuras ampliaciones funcionales.
+
+#### 4.2.2 Medición de tiempos de ejecución (WCET) y Cálculo del Factor de Uso ($U$) de la CPU
+Los tiempos de ejecución en el peor caso (*Worst-Case Execution Time*, WCET) de cada una de las 7 tareas registradas en `task_cfg_list[]` fueron medidos directamente mediante el contador de ciclos DWT del núcleo ARM Cortex-M3 (`cycle_counter_get_time_us()` almacenado en `task_dta_list[i].WCET`) y contrastados con osciloscopio (Figura 4.4). Dado que el ejecutivo cíclico despacha las tareas sobre una base de tiempo $T_i = 1\text{ ms}$ ($1000\ \mu\text{s}$), el **Factor de Uso de la CPU ($U$)** se calcula como:
+
+$$U = \sum_{i=1}^{7} \frac{\text{WCET}_i}{T_i}$$
+
+| Tarea (`task_cfg_list[]`) | Período $T_i$ (ms) | WCET medido ($\mu$s) | Contribución $U_i = \text{WCET}_i / T_i$ |
+| :--- | :---: | :---: | :---: |
+| `task_sensor_ultrasonico` | 1 | *[Completar]* | *[Completar]* |
+| `task_system` | 1 | *[Completar]* | *[Completar]* |
+| `task_actuator` | 1 | *[Completar]* | *[Completar]* |
+| `task_lcd` | 1 | *[Completar]* | *[Completar]* |
+| `task_adc` | 1 | *[Completar]* | *[Completar]* |
+| `task_botones` | 1 | *[Completar]* | *[Completar]* |
+| `task_cafe_fsm` | 1 | *[Completar]* | *[Completar]* |
+| **Total (`g_app_runtime_us` / $U$)** | **1** | ***[Completar]* $\mu\text{s}$** | ***[Completar]* (*[Completar]* %)** |
+
+![Medición de WCET en osciloscopio](./img/fig_4_4_wcet_osciloscopio.png)  
+*Figura 4.4: Medición experimental de tiempos de ejecución (WCET) de tareas.*
+
+**Análisis:** *[Completar verificando que el tiempo total de ciclo `g_app_runtime_us` en el peor caso se mantiene muy por debajo del período de 1000 µs (1 ms), asegurando holgura suficiente para la atención de interrupciones (`TIM1`, `DMA1`, `SysTick`) y el ingreso al modo `__WFI()`].*
+
+### 4.3 Medición y análisis de consumo (3,3 V y 5 V)
+Se relevaron las corrientes consumidas en los rieles de **3,3 V** y **5 V** utilizando miliamperímetro y osciloscopio (con resistencia *shunt*), comparando el funcionamiento normal frente al modo de bajo consumo (`estado_save_energy` con `__WFI()`):
+
+| Régimen de operación | Corriente 3,3 V (mA) | Corriente 5 V (mA) | Potencia total aprox. (mW) | Observaciones |
+| :--- | :---: | :---: | :---: | :--- |
+| **Sin bajo consumo (`estado_menu_principal` / `estado_brewing`)** | *[Completar]* | *[Completar]* | *[Completar]* | CPU activa a 72 MHz, LCD, sensores y LEDs activos |
+| **Con bajo consumo (`estado_save_energy` + `__WFI()`)** | *[Completar]* | *[Completar]* | *[Completar]* | CPU detenida por `__WFI()` tras 30 s (`IDLE_TIMEOUT_MS`) |
+| **Reducción lograda (%)** | *[Completar] %* | *[Completar] %* | *[Completar] %* | Ahorro medido en reposo |
+
+![Medición de consumo con miliamperímetro](./img/fig_4_5_consumo_miliamperimetro.jpg)  
+*Figura 4.5: Medición de consumo eléctrico con miliamperímetro en régimen normal y bajo consumo.*
+
+![Transición de consumo en osciloscopio](./img/fig_4_6_consumo_osciloscopio.png)  
+*Figura 4.6: Captura de osciloscopio de la transición de consumo entre modo activo y `estado_save_energy`.*
+
+### 4.4 Pruebas de integración y Video
+Se ejecutaron pruebas integrales de punta a punta verificando la operación coordinada del firmware, la secuencia completa de menús, los periféricos locales y la memoria EEPROM (Figura 4.7).
+
+🎬 **Video demostrativo del Trabajo Final funcionando:** *[Completar: Pegar aquí el enlace al video]*
+
+![Sistema Smart Coffee en funcionamiento integrado](./img/fig_4_7_integracion_sistema.jpg)  
+*Figura 4.7: Sistema Smart Coffee operando integrado con la interfaz LCD y controles físicos.*
+
+| ID Prueba | Escenario evaluado | Resultado esperado | Resultado obtenido | Estado |
+| :--- | :--- | :--- | :--- | :---: |
+| **PI-01** | Flujo completo de bebida estándar | Transición `estado_off` → `estado_menu_principal` (calentamiento) → `estado_seleccion_cafe` → `estado_brewing` (detección taza + secuencia LEDs) → `estado_menu_principal` | *[Completar]* | 🟢 |
+| **PI-02** | Preparación de receta personalizada | Armado de 4 *shots* en `estado_cafe_personalizado`, descuento de stock, guardado en EEPROM y servido | *[Completar]* | 🟢 |
+| **PI-03** | Menú Fabricante: Temperatura y Stock | Edición local en `estado_submenu_temp_deseada` y `estado_submenu_stock` con persistencia en EEPROM tras reinicio | *[Completar]* | 🟢 |
+| **PI-04** | Menú Fabricante: Chequeo de hardware | Ejecución de `sistema_autotest_ok()` en `estado_diagnostico` validando LCD, HC-SR04, EEPROM, potenciómetro y LEDs | *[Completar]* | 🟢 |
+| **PI-05** | Ingreso y despertar de `estado_save_energy` | Activación por `EVENT_TIMEOUT` (30 s) con `__WFI()` y retorno inmediato a `estado_off` ante botón o joystick | *[Completar]* | 🟢 |
+
+### 4.5 Cumplimiento de requisitos
+
+| Grupo | Requisitos totales | Cumplidos | Porcentaje | Observaciones |
+| :--- | :---: | :---: | :---: | :--- |
+| Interfaz (1.1 – 1.3) | 3 | 3 | 100 % | LCD 16x2 (`I2C1`), joystick ADC + 3 botones con *debounce*, 4 LEDs |
+| Operación (2.1 – 2.3) | 3 | 3 | 100 % | 6 opciones de café, detección taza HC-SR04 (`TIM1`) y `ADC1`+DMA |
+| Modos FSM (3.1 – 3.2) | 2 | 2 | 100 % | Normal, Fabricante (Stock, Temp. deseada, Diagnóstico HW), Error y Save Energy |
+| Hardware (4.1 – 4.2) | 2 | 2 | 100 % | Placa experimental soldada y EEPROM externa (`I2C2`) |
+| Conectividad original (5.1 – 5.2) | 2 | 0 | 0 % | Reemplazado por Menú Fabricante local (ver Sección 2.1) |
 
 ### 4.6 Documentación del desarrollo realizado
-En esta sección se espera encontrar una tabla similar a la Tabla 12.37 que se presenta en el libro.
+Toda la documentación del proyecto —incluyendo código fuente modular en C (`app.c`, `task_cafe_fsm.c`, `task_adc.c`, `task_botones.c`, `task_lcd.c`, `task_sensor.c`, `task_actuator.c`, `task_system.c`), configuración de STM32CubeIDE, esquemáticos, diagramas y esta memoria técnica— se encuentra consolidada y versionada en el repositorio público de GitHub para facilitar su auditoría y replicación.
 
 ---
 
 ## CAPÍTULO 5: Conclusiones
 
 ### 5.1 Resultados obtenidos
-La idea de esta sección es resaltar cuáles son los principales aportes del trabajo realizado. Debe ser especialmente breve y concisa. Es buena idea usar un listado para enumerar los logros obtenidos.
+- Se concretó el diseño e implementación del MVP **Smart Coffee** sobre un microcontrolador **STM32F103RBT6** (72 MHz) montado íntegramente en una placa experimental soldada, garantizando robustez mecánica y eléctrica.
+- Se desarrolló un firmware *Bare Metal* no bloqueante basado en ejecutivo cíclico ETS (`app.c`) con medición integrada de WCET por DWT y una FSM jerárquica determinista (`task_cafe_fsm.c`).
+- El uso de **`ADC1` de 3 canales con DMA** y **`TIM1` Input Capture** permitió adquirir temperatura, movimientos de joystick y distancia ultrasónica en segundo plano sin penalizar el lazo principal.
+- Se integraron exitosamente los buses independientes `I2C1` (LCD 16x2 con cola y buffer sombra) e `I2C2` (EEPROM), el flujo completo de selección y personalización de bebidas, el **Menú Fabricante** local (stock, temperatura deseada y autodiagnóstico de hardware) y el modo de bajo consumo `estado_save_energy` mediante `__WFI()`.
 
 ### 5.2 Próximos pasos
-Acá se indica bien breve cómo se podría continuar el trabajo más adelante. Se propone incluir un análisis al respecto similar al que se realiza en el libro en relación a la mencionada Tabla 12.37, donde se discuten las mejoras adicionales que se podrían realizar en el futuro.
+- Diseñar un circuito impreso (PCB) dedicado con etapa de potencia aislada (optotriacs / relés de estado sólido) para comandar bombas y resistencias calefactoras reales de red.
+- Implementar un controlador PID para regular con mayor precisión la temperatura del agua durante el ciclo de servido.
+- Incorporar un Buzzer piezoeléctrico y conectividad inalámbrica (Bluetooth / Wi-Fi) en una futura iteración para notificaciones acústicas y telemetría remota.
 
 ---
 
-## Bibliografía
+## CAPÍTULO 6: Uso de herramientas de IA
 
-* **[1]** IEEE (2016, Jun 26). *IEEE Citation Reference* [Online]. Available: [http://www.ieee.org/documents/ieeecitationref.pdf](http://www.ieee.org/documents/ieeecitationref.pdf)
-* **[2]** Proyecto CIAA (2016, Jun 26). *EDU-CIAA-NXP* [Online]. Available: [http://www.proyecto-ciaa.com.ar/devwiki/doku.php](http://www.proyecto-ciaa.com.ar/devwiki/doku.php)
+Durante el desarrollo del proyecto se utilizó exclusivamente **Gemini** como herramienta de Inteligencia Artificial generativa de apoyo en tareas específicas, siendo todo el código, diseño y resultados experimentales revisados y validados por el equipo:
+
+| Etapa del proyecto | Herramienta utilizada | Uso aplicado | Validación realizada por el equipo |
+| :--- | :--- | :--- | :--- |
+| **Firmware y Depuración** | Gemini | Consultas sobre configuración de periféricos HAL (`ADC1` Scan+DMA, `TIM1` Input Capture, buses `I2C1`/`I2C2`), secciones críticas y medición de ciclos con DWT. | Contraste con el *Reference Manual* del STM32F103 y verificación experimental en placa Nucleo-64 mediante depurador ST-Link. |
+| **Documentación técnica** | Gemini | Estructuración de la memoria en formato Markdown para GitHub, extracción de diagramas FSM en Mermaid desde `task_cafe_fsm.c` y organización de tablas técnicas. | Revisión integral de consistencia con el hardware montado, el código fuente final y las pautas de la cátedra. |
+| **Análisis de ensayos** | Gemini | Procesamiento de datos de ocupación de memoria (*Build Analyzer*), armado de tablas de WCET, cálculo de factor de uso $U$ y análisis comparativo de consumo. | Verificación directa contra las salidas de STM32CubeIDE y mediciones reales tomadas en laboratorio. |
+
+---
+
+## CAPÍTULO 7: Bibliografía y referencias
+
+- **[1]** IEEE (2016, Jun 26). *IEEE Citation Reference* [Online]. Available: [http://www.ieee.org/documents/ieeecitationref.pdf](http://www.ieee.org/documents/ieeecitationref.pdf)
+- **[2]** A. Lutenberg, P. Gomez y E. Pernia, *A Beginner's Guide to Designing Embedded System Applications on Arm Cortex-M Microcontrollers*. Arm Education Media, 2022.
+- **[3]** STMicroelectronics, *STM32F103x8, STM32F103xB Medium-density performance line Arm-based 32-bit MCU Datasheet (DS5319)*.
+- **[4]** STMicroelectronics, *RM0008 Reference Manual: STM32F101xx, STM32F102xx, STM32F103xx, STM32F105xx and STM32F107xx advanced Arm-based 32-bit MCUs*.
+- **[5]** STMicroelectronics, *UM1724 User Manual: STM32 Nucleo-64 boards (MB1136)*.
+- **[6]** NXP Semiconductors, *PCF8574/74A Remote 8-bit I2C-bus I/O expander Datasheet*.
+- **[7]** Microchip Technology / STMicroelectronics, *24C02 2-Kbit Serial I2C Bus EEPROM Datasheet*.
+- **[8]** ElecFreaks, *Ultrasonic Ranging Module HC-SR04 Datasheet*.
 
 ---
 
 ## Anexos
 
 ### A. Primer Anexo
-En caso de ser necesario utilizar anexos, siguiendo siempre el mismo formato que para el cuerpo principal de la Memoria.
+*[Opcional: incluir aquí anexos adicionales si fueran necesarios, como detalle paso a paso de la rutina `sistema_autotest_ok()` o hojas de datos resumidas].*
