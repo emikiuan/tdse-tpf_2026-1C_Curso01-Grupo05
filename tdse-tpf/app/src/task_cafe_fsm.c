@@ -57,6 +57,9 @@
 #define DEL_FSM_MIN					0ul
 #define DEL_FSM_MED					50ul
 #define DEL_FSM_MAX					500ul
+#define SENSOR_FALLBACK_ACTIVO   1      // 0 = comportamiento normal
+#define TIMEOUT_TAZA_MS          3000
+#define TIMEOUT_RETIRO_MS        3000
 
 /********************** variables internas y globales *************************/
 //static uint32_t fsm_timer_ms = 0;
@@ -498,6 +501,9 @@ static void fsm_seleccion_cafe_handle(evento_t e) //maneja estado seleccion_cafe
 	switch (fsm_subestado)
 	{
 	case 0:  // mostrar selección
+
+		if (cafe_seleccionado >= TOTAL_CAFES) cafe_seleccionado = CAFE_LATTE;
+
 		mostrar_estado_leds(estado_actual);
 		//activa los LEDs según el estado actual (selección de café)
 
@@ -735,7 +741,26 @@ static void fsm_brewing_handle(evento_t e)//maneja el estado brewing
 	static bool primera_carga = true; //se usa para evitar repetir carga de configuración del ingrediente
 	static uint32_t shot_start_time = 0;//marca el inicio (en ms) del inicio del shot actual
 	static bool taza_detectada = false;
+	static uint32_t espera_taza_ms = 0;
+	static uint32_t espera_retiro_ms = 0;
 
+#if SENSOR_FALLBACK_ACTIVO
+	// Sin taza detectada en 5 s: se asume que está
+	if ((fsm_subestado == 1 || fsm_subestado == 3) &&
+	    (HAL_GetTick() - espera_taza_ms >= TIMEOUT_TAZA_MS)) {
+		taza_detectada = true;
+		lcd_print_if_changed(0, "Preparando...");
+		fsm_subestado = 2;
+	}
+
+	// Sin respuesta del sensor al esperar el retiro: se asume que la sacaron
+	if (fsm_subestado == 21 &&
+	    (HAL_GetTick() - espera_retiro_ms >= TIMEOUT_RETIRO_MS)) {
+		estado_actual = estado_menu_principal;
+		fsm_subestado = 0;
+		return;
+	}
+#endif
 	switch (fsm_subestado)
 	{
 	case 0:  //esperar a que el usario coloque la taza
@@ -743,6 +768,7 @@ static void fsm_brewing_handle(evento_t e)//maneja el estado brewing
 		lcd_print_if_changed(0, "Coloque la taza"); //imprime el mensaje en pantalla
 		lcd_print_if_changed(1, "                ");
 		HCSR04_Trigger(); //activa el sensor ultrasonido
+		espera_taza_ms = HAL_GetTick();
 		ultima_interaccion_ms = 0; //reinicia la ultima interracción con el usuario
 		taza_detectada = false; //setea la detección en cero hasta pasarla el subestado 1
 		fsm_subestado = 1;
@@ -751,6 +777,7 @@ static void fsm_brewing_handle(evento_t e)//maneja el estado brewing
 	case 1:
 		if (HCSR04_Ready()) {
 			uint16_t d = HCSR04_GetLast();
+			LOGGER_INFO("dist=%u", d);
 			if (d > 0 && d <= 3) {
 				taza_detectada = true; //si detecto taza (a menos de 3cm ) comienza a preparar
 				lcd_print_if_changed(0, "Preparando...");
@@ -831,7 +858,8 @@ static void fsm_brewing_handle(evento_t e)//maneja el estado brewing
 
 	//espera retirar taza
 	case 20:
-		HCSR04_Trigger(); //activa el trigger para ver si el usuario retira la taza
+		HCSR04_Trigger();//activa el trigger para ver si el usuario retira la taza
+		espera_retiro_ms = HAL_GetTick();
 		fsm_subestado = 21;
 		break;
 

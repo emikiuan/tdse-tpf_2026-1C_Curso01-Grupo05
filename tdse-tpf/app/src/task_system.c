@@ -70,18 +70,24 @@ bool eeprom_test(void) //prueba basica de lectura/escritura
     return read_val == test_val; // solo retorna true si se escribio y leyó bien
 }
 
-static void aplicar_config(ConfigEEPROM *cfg) //copia datos del buffer (temp,selec cafe,stock,personaliz) al sistema global 
+static void aplicar_config(ConfigEEPROM *cfg)
 {
-    temp_deseada = cfg->temp_deseada;
-    cafe_seleccionado = cfg->cafe_seleccionado;
+    temp_deseada      = (cfg->temp_deseada >= 20 && cfg->temp_deseada <= 90) ? cfg->temp_deseada : 60;
+    cafe_seleccionado = (cfg->cafe_seleccionado <= CAFE_ULTIMO) ? cfg->cafe_seleccionado : CAFE_LATTE;
 
-    stock_cafe      = cfg->stock[0];
-    stock_leche     = cfg->stock[1];
-    stock_agua      = cfg->stock[2];
-    stock_chocolate = cfg->stock[3];
+    stock_cafe      = (cfg->stock[0] <= 20) ? cfg->stock[0] : 10;
+    stock_leche     = (cfg->stock[1] <= 20) ? cfg->stock[1] : 10;
+    stock_agua      = (cfg->stock[2] <= 20) ? cfg->stock[2] : 10;
+    stock_chocolate = (cfg->stock[3] <= 20) ? cfg->stock[3] : 10;
 
-    memcpy(receta_personal, cfg->receta_personal, 4);
-     //te guarda el último cafe seleccionado, si coincide con ser el personalizado te lo guarda, si no es así se pierde
+    // receta personal: cada ingrediente <= 4 y suma <= 4, si no se descarta
+    uint8_t suma = 0;
+    for (int i = 0; i < 4; i++) {
+        if (cfg->receta_personal[i] > 4) { suma = 255; break; }
+        suma += cfg->receta_personal[i];
+    }
+    if (suma <= 4) memcpy(receta_personal, cfg->receta_personal, 4);
+    else           memset(receta_personal, 0, 4);
 }
 
 /********************** funciones públicas ************************************/
