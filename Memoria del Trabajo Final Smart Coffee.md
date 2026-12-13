@@ -477,43 +477,7 @@ Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeID
 
 **Análisis:** El firmware ocupa menos de la mitad de la memoria Flash disponible (`49,08 %`) y apenas el `17,73 %` de la SRAM, dejando amplio margen tanto para el crecimiento de la pila de ejecución (*stack*) como para futuras ampliaciones funcionales.
 
-#### 4.2.2 Medición de tiempos de ejecución (WCET) y Cálculo del Factor de Uso ($U$) de la CPU
-Los tiempos de ejecución en el peor caso (*Worst-Case Execution Time*, WCET) de cada una de las 7 tareas registradas en `task_cfg_list[]` fueron medidos directamente mediante el contador de ciclos DWT del núcleo ARM Cortex-M3 (`cycle_counter_get_time_us()` almacenado en `task_dta_list[i].WCET`) y contrastados con osciloscopio (Figura 4.4). Dado que el ejecutivo cíclico despacha las tareas sobre una base de tiempo $T_i = 1\text{ ms}$ ($1000\ \mu\text{s}$), el **Factor de Uso de la CPU ($U$)** se calcula como:
-
-$$U = \sum_{i=1}^{7} \frac{\text{WCET}_i}{T_i}$$
-
-| Tarea (`task_cfg_list[]`) | Período $T_i$ (ms) | WCET medido ($\mu$s) | Contribución $U_i = \text{WCET}_i / T_i$ |
-| :--- | :---: | :---: | :---: |
-| `task_sensor_ultrasonico` | 1 | *[Completar]* | *[Completar]* |
-| `task_system` | 1 | *[Completar]* | *[Completar]* |
-| `task_actuator` | 1 | *[Completar]* | *[Completar]* |
-| `task_lcd` | 1 | *[Completar]* | *[Completar]* |
-| `task_adc` | 1 | *[Completar]* | *[Completar]* |
-| `task_botones` | 1 | *[Completar]* | *[Completar]* |
-| `task_cafe_fsm` | 1 | *[Completar]* | *[Completar]* |
-| **Total (`g_app_runtime_us` / $U$)** | **1** | ***[Completar]* $\mu\text{s}$** | ***[Completar]* (*[Completar]* %)** |
-
-![Medición de WCET en osciloscopio](./img/fig_4_4_wcet_osciloscopio.png)  
-*Figura 4.4: Medición experimental de tiempos de ejecución (WCET) de tareas.*
-
-**Análisis:** *[Completar verificando que el tiempo total de ciclo `g_app_runtime_us` en el peor caso se mantiene muy por debajo del período de 1000 µs (1 ms), asegurando holgura suficiente para la atención de interrupciones (`TIM1`, `DMA1`, `SysTick`) y el ingreso al modo `__WFI()`].*
-
-### 4.3 Medición y análisis de consumo (3,3 V y 5 V)
-Se relevaron las corrientes consumidas en los rieles de **3,3 V** y **5 V** utilizando miliamperímetro y osciloscopio (con resistencia *shunt*), comparando el funcionamiento normal frente al modo de bajo consumo (`estado_save_energy` con `__WFI()`):
-
-| Régimen de operación | Corriente 3,3 V (mA) | Corriente 5 V (mA) | Potencia total aprox. (mW) | Observaciones |
-| :--- | :---: | :---: | :---: | :--- |
-| **Sin bajo consumo (`estado_menu_principal` / `estado_brewing`)** | *[Completar]* | *[Completar]* | *[Completar]* | CPU activa a 72 MHz, LCD, sensores y LEDs activos |
-| **Con bajo consumo (`estado_save_energy` + `__WFI()`)** | *[Completar]* | *[Completar]* | *[Completar]* | CPU detenida por `__WFI()` tras 30 s (`IDLE_TIMEOUT_MS`) |
-| **Reducción lograda (%)** | *[Completar] %* | *[Completar] %* | *[Completar] %* | Ahorro medido en reposo |
-
-![Medición de consumo con miliamperímetro](./img/fig_4_5_consumo_miliamperimetro.jpg)  
-*Figura 4.5: Medición de consumo eléctrico con miliamperímetro en régimen normal y bajo consumo.*
-
-![Transición de consumo en osciloscopio](./img/fig_4_6_consumo_osciloscopio.png)  
-*Figura 4.6: Captura de osciloscopio de la transición de consumo entre modo activo y `estado_save_energy`.*
-
-### 4.4 Pruebas de integración y Video
+### 4.3 Pruebas de integración y Video
 Se ejecutaron pruebas integrales de punta a punta verificando la operación coordinada del firmware, la secuencia completa de menús, los periféricos locales y la memoria EEPROM (Figura 4.7).
 
 🎬 **Video demostrativo del Trabajo Final funcionando:** *[Completar: Pegar aquí el enlace al video]*
@@ -523,13 +487,13 @@ Se ejecutaron pruebas integrales de punta a punta verificando la operación coor
 
 | ID Prueba | Escenario evaluado | Resultado esperado | Resultado obtenido | Estado |
 | :--- | :--- | :--- | :--- | :---: |
-| **PI-01** | Flujo completo de bebida estándar | Transición `estado_off` → `estado_menu_principal` (calentamiento) → `estado_seleccion_cafe` → `estado_brewing` (detección taza + secuencia LEDs) → `estado_menu_principal` | *[Completar]* | 🟢 |
+| **PI-01** | Flujo completo de bebida estándar | Transición `estado_off` → `estado_menu_principal` (calentamiento) → `estado_seleccion_cafe` → `estado_brewing` (detección taza + secuencia LEDs) → `estado_menu_principal` | Correcto | 🟢 |
 | **PI-02** | Preparación de receta personalizada | Armado de 4 *shots* en `estado_cafe_personalizado`, descuento de stock, guardado en EEPROM y servido | *[Completar]* | 🟢 |
-| **PI-03** | Menú Fabricante: Temperatura y Stock | Edición local en `estado_submenu_temp_deseada` y `estado_submenu_stock` con persistencia en EEPROM tras reinicio | *[Completar]* | 🟢 |
-| **PI-04** | Menú Fabricante: Chequeo de hardware | Ejecución de `sistema_autotest_ok()` en `estado_diagnostico` validando LCD, HC-SR04, EEPROM, potenciómetro y LEDs | *[Completar]* | 🟢 |
-| **PI-05** | Ingreso y despertar de `estado_save_energy` | Activación por `EVENT_TIMEOUT` (30 s) con `__WFI()` y retorno inmediato a `estado_off` ante botón o joystick | *[Completar]* | 🟢 |
+| **PI-03** | Menú Fabricante: Temperatura y Stock | Edición local en `estado_submenu_temp_deseada` y `estado_submenu_stock` con persistencia en EEPROM tras reinicio | Correcto | 🟢 |
+| **PI-04** | Menú Fabricante: Chequeo de hardware | Ejecución de `sistema_autotest_ok()` en `estado_diagnostico` validando LCD, HC-SR04, EEPROM, potenciómetro y LEDs | Correcto | 🟢 |
+| **PI-05** | Ingreso y despertar de `estado_save_energy` | Activación por `EVENT_TIMEOUT` (30 s) con `__WFI()` y retorno inmediato a `estado_off` ante botón o joystick | Correcto | 🟢 |
 
-### 4.5 Cumplimiento de requisitos
+### 4.4 Cumplimiento de requisitos
 
 | Grupo | Requisitos totales | Cumplidos | Porcentaje | Observaciones |
 | :--- | :---: | :---: | :---: | :--- |
@@ -539,7 +503,7 @@ Se ejecutaron pruebas integrales de punta a punta verificando la operación coor
 | Hardware (4.1 – 4.2) | 2 | 2 | 100 % | Placa experimental soldada y EEPROM externa (`I2C2`) |
 | Conectividad original (5.1 – 5.2) | 2 | 0 | 0 % | Reemplazado por Menú Fabricante local (ver Sección 2.1) |
 
-### 4.6 Documentación del desarrollo realizado
+### 4.5 Documentación del desarrollo realizado
 Toda la documentación del proyecto —incluyendo código fuente modular en C (`app.c`, `task_cafe_fsm.c`, `task_adc.c`, `task_botones.c`, `task_lcd.c`, `task_sensor.c`, `task_actuator.c`, `task_system.c`), configuración de STM32CubeIDE, esquemáticos, diagramas y esta memoria técnica— se encuentra consolidada y versionada en el repositorio público de GitHub para facilitar su auditoría y replicación.
 
 ---
