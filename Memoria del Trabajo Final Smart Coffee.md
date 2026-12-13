@@ -40,7 +40,10 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
 - [CAPÍTULO 4: Ensayos y resultados](#capítulo-4-ensayos-y-resultados)
   - [4.1 Pruebas funcionales del hardware](#41-pruebas-funcionales-del-hardware)
   - [4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)](#42-pruebas-funcionales-del-firmware-memoria-wcet-y-factor-de-uso)
-  - [4.3 Medición y análisis de consumo (3,3 V y 5 V)](#43-medición-y-análisis-de-consumo-33-v-y-5-v)
+  - [4.3 Pruebas de integración](#43-pruebas-de-integración)
+  - [4.4 Cumplimiento de requisitos](#44-cumplimiento-de-requisitos)
+  - [4.5 Documentación del desarrollo realizado](#45-documentación-del-desarrollo-realizado)
+
   - [4.4 Pruebas de integración y Video](#44-pruebas-de-integración-y-video)
   - [4.5 Cumplimiento de requisitos](#45-cumplimiento-de-requisitos)
   - [4.6 Documentación del desarrollo realizado](#46-documentación-del-desarrollo-realizado)
@@ -59,7 +62,7 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
 | :--- | :--- | :--- |
 | **1.0** | Creación del documento base | 01/07/2026 |
 | **1.1** | Conversión a Markdown, actualización de requisitos, flujo final y diagramas | 15/07/2026 |
-| **1.2** | Incorporación de código real, pines, Build Analyzer, mediciones de WCET, consumo y video final | 13/12/2026 |
+| **1.2** | Incorporación de código real, pines, Build Analyzer, mediciones y revisión final | 13/12/2026 |
 
 ---
 
@@ -169,7 +172,7 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 | **Flujos alternativos** | a. Al presionar cualquier botón o mover el joystick (`e != EVENT_NONE`), el sistema despierta, muestra `"Reactivando..."` y regresa inmediatamente a `estado_off`. |
 
 ### 2.3 Descripción de componentes y módulos principales
-En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo. En la Figura 2.1 se presenta una vista general de los componentes físicos empleados.
+En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo.
 
 ![Componentes de hardware utilizados en el prototipo](./img/fig_2_1_componentes_hardware.jpg)  
 *Figura 2.1: Conjunto de módulos y componentes principales utilizados en el sistema Smart Coffee.*
@@ -206,17 +209,14 @@ A continuación, se presenta la organización de los bloques funcionales que com
 - **GPIO Digitales:** Lectura de 3 pulsadores físicos (`BOTON1`–`BOTON3`) con *pull-down* y comando de 4 LEDs indicadores (`LED1`–`LED4`).
 - **USART2 (115200 bps):** Salida serie de diagnóstico (*logger*) hacia la PC a través del ST-Link.
 
-#### 3.1.2 Esquema eléctrico y vistas del cableado
-En la Figura 3.1 se muestra el esquema eléctrico completo del circuito, mientras que las Figuras 3.2 y 3.3 exhiben el montaje final sobre la placa experimental soldada (vista superior e inferior).
-
-![Esquema eléctrico general del sistema Smart Coffee](./img/fig_3_1_esquema_electrico.png)  
-*Figura 3.1: Esquema eléctrico general del sistema de control Smart Coffee.*
+#### 3.1.2 Vistas del montaje y cableado
+En las Figuras 3.1 y 3.2 se exhibe el montaje final sobre la placa experimental soldada (vista superior e inferior).
 
 ![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpeg)  
-*Figura 3.2: Vista superior del montaje final sobre placa experimental soldada.*
+*Figura 3.1: Vista superior del montaje final sobre placa experimental soldada.*
 
 ![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpeg)  
-*Figura 3.3: Vista inferior del cableado y soldaduras de la placa experimental.*
+*Figura 3.2: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
 Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo-64, se diseñó la siguiente distribución de pines verificada en `main.h`, `main.c` y `task_sensor.c`:
@@ -448,16 +448,16 @@ Se verificó cada bloque electrónico individualmente sobre la placa experimenta
 ### 4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)
 
 #### 4.2.1 Asignación de memoria (Console & Build Analyzer)
-Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeIDE sin errores ni advertencias (`0 errors, 0 warnings`), se obtuvieron los siguientes valores de ocupación de memoria (Figuras 4.3a, 4.3b y 4.3c)[cite: 36, 37, 38]:
+Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeIDE sin errores ni advertencias (`0 errors, 0 warnings`), se obtuvieron los siguientes valores de ocupación de memoria (Figuras 4.1a, 4.1b y 4.1c):
 
 ![Salida de CDT Build Console en STM32CubeIDE](./img/fig_4_3a_build_console.jpeg)  
-*Figura 4.3a: Salida de CDT Build Console (`arm-none-eabi-size TPF.elf`).*
+*Figura 4.1a: Salida de CDT Build Console (`arm-none-eabi-size TPF.elf`).*
 
 ![Regiones de memoria en Build Analyzer](./img/fig_4_3b_build_analyzer_regions.jpeg)  
-*Figura 4.3b: Ocupación de regiones RAM y FLASH en Build Analyzer.*
+*Figura 4.1b: Ocupación de regiones RAM y FLASH en Build Analyzer.*
 
 ![Detalle de secciones en Build Analyzer](./img/fig_4_3c_build_analyzer_details.jpeg)  
-*Figura 4.3c: Desglose detallado de secciones en FLASH y RAM (Memory Details).*
+*Figura 4.1c: Desglose detallado de secciones en FLASH y RAM (Memory Details).*
 
 **Asignación por secciones (CDT Build Console):**
 
@@ -480,15 +480,12 @@ Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeID
 ### 4.3 Pruebas de integración y Video
 Se ejecutaron pruebas integrales de punta a punta verificando la operación coordinada del firmware, la secuencia completa de menús, los periféricos locales y la memoria EEPROM (Figura 4.7).
 
-🎬 **Video demostrativo del Trabajo Final funcionando:** *[Completar: Pegar aquí el enlace al video]*
-
-![Sistema Smart Coffee en funcionamiento integrado](./img/fig_4_7_integracion_sistema.jpg)  
-*Figura 4.7: Sistema Smart Coffee operando integrado con la interfaz LCD y controles físicos.*
+🎬 **Video demostrativo del Trabajo Final funcionando:** (https://youtube.com/shorts/ol30FQxZh0U)
 
 | ID Prueba | Escenario evaluado | Resultado esperado | Resultado obtenido | Estado |
 | :--- | :--- | :--- | :--- | :---: |
 | **PI-01** | Flujo completo de bebida estándar | Transición `estado_off` → `estado_menu_principal` (calentamiento) → `estado_seleccion_cafe` → `estado_brewing` (detección taza + secuencia LEDs) → `estado_menu_principal` | Correcto | 🟢 |
-| **PI-02** | Preparación de receta personalizada | Armado de 4 *shots* en `estado_cafe_personalizado`, descuento de stock, guardado en EEPROM y servido | *[Completar]* | 🟢 |
+| **PI-02** | Preparación de receta personalizada | Armado de 4 *shots* en `estado_cafe_personalizado`, descuento de stock, guardado en EEPROM y servido | Correcto | 🟢 |
 | **PI-03** | Menú Fabricante: Temperatura y Stock | Edición local en `estado_submenu_temp_deseada` y `estado_submenu_stock` con persistencia en EEPROM tras reinicio | Correcto | 🟢 |
 | **PI-04** | Menú Fabricante: Chequeo de hardware | Ejecución de `sistema_autotest_ok()` en `estado_diagnostico` validando LCD, HC-SR04, EEPROM, potenciómetro y LEDs | Correcto | 🟢 |
 | **PI-05** | Ingreso y despertar de `estado_save_energy` | Activación por `EVENT_TIMEOUT` (30 s) con `__WFI()` y retorno inmediato a `estado_off` ante botón o joystick | Correcto | 🟢 |
@@ -547,8 +544,3 @@ Durante el desarrollo del proyecto se utilizó exclusivamente **Gemini** como he
 - **[8]** ElecFreaks, *Ultrasonic Ranging Module HC-SR04 Datasheet*.
 
 ---
-
-## Anexos
-
-### A. Primer Anexo
-*[Opcional: incluir aquí anexos adicionales si fueran necesarios, como detalle paso a paso de la rutina `sistema_autotest_ok()` o hojas de datos resumidas].*
