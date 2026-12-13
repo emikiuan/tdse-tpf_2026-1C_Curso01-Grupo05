@@ -212,10 +212,10 @@ En la Figura 3.1 se muestra el esquema eléctrico completo del circuito, mientra
 ![Esquema eléctrico general del sistema Smart Coffee](./img/fig_3_1_esquema_electrico.png)  
 *Figura 3.1: Esquema eléctrico general del sistema de control Smart Coffee.*
 
-![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpg)  
+![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpeg)  
 *Figura 3.2: Vista superior del montaje final sobre placa experimental soldada.*
 
-![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpg)  
+![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpeg)  
 *Figura 3.3: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
@@ -450,13 +450,13 @@ Se verificó cada bloque electrónico individualmente sobre la placa experimenta
 #### 4.2.1 Asignación de memoria (Console & Build Analyzer)
 Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeIDE sin errores ni advertencias (`0 errors, 0 warnings`), se obtuvieron los siguientes valores de ocupación de memoria (Figuras 4.3a, 4.3b y 4.3c)[cite: 36, 37, 38]:
 
-![Salida de CDT Build Console en STM32CubeIDE](./img/fig_4_3a_build_console.png)  
+![Salida de CDT Build Console en STM32CubeIDE](./img/fig_4_3a_build_console.jpeg)  
 *Figura 4.3a: Salida de CDT Build Console (`arm-none-eabi-size TPF.elf`).*
 
-![Regiones de memoria en Build Analyzer](./img/fig_4_3b_build_analyzer_regions.png)  
+![Regiones de memoria en Build Analyzer](./img/fig_4_3b_build_analyzer_regions.jpeg)  
 *Figura 4.3b: Ocupación de regiones RAM y FLASH en Build Analyzer.*
 
-![Detalle de secciones en Build Analyzer](./img/fig_4_3c_build_analyzer_details.png)  
+![Detalle de secciones en Build Analyzer](./img/fig_4_3c_build_analyzer_details.jpeg)  
 *Figura 4.3c: Desglose detallado de secciones en FLASH y RAM (Memory Details).*
 
 **Asignación por secciones (CDT Build Console):**
