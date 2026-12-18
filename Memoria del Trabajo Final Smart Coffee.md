@@ -543,4 +543,4 @@ Durante el desarrollo del proyecto se utilizó exclusivamente **Gemini** como he
 - **[7]** Microchip Technology / STMicroelectronics, *24C02 2-Kbit Serial I2C Bus EEPROM Datasheet*.
 - **[8]** ElecFreaks, *Ultrasonic Ranging Module HC-SR04 Datasheet*.
 
----
+---         
