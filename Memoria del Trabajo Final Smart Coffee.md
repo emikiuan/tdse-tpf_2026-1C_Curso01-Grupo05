@@ -7,7 +7,7 @@
 **Autores:** Dafne Pellegrino, Ezequiel Mancaniello, Emiliano Kiuan  
 **Grupo:** Curso 01 – Grupo 05  
 **Legajos:** 104368, 110532, 110473  
-**Lugar y Fecha:** Ciudad Autónoma de Buenos Aires, diciembre de 2026.  
+**Lugar y Fecha:** Ciudad Autónoma de Buenos Aires, 2do cuatrimestre de 2026.  
 **Repositorio:** [https://github.com/emikiuan/tdse-tpf_2026-1C_Curso01-Grupo05](https://github.com/emikiuan/tdse-tpf_2026-1C_Curso01-Grupo05)
 
 ---
