@@ -1,5 +1,7 @@
 # Memoria del Trabajo Final: Smart Coffee
 
+![Logo FIUBA](https://www.fi.uba.ar/images/logo-fiuba.png)
+
 **Universidad de Buenos Aires**  
 **Facultad de Ingeniería**  
 **Taller de Sistemas Embebidos (TA134)**  
@@ -16,7 +18,7 @@
 
 En el presente trabajo se desarrolló un sistema embebido para una máquina de café inteligente (Smart Coffee) en su etapa de Producto Mínimo Viable (MVP). El sistema fue diseñado bajo una arquitectura de bajo costo, alta eficiencia energética y procesamiento en tiempo real sin retardos bloqueantes, montado sobre una placa base soldada para garantizar robustez a nivel profesional.
 
-El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un microcontrolador **STM32F103RBT6** (72 MHz), utilizando un modelo conducido por eventos (*Event-Triggered System*, ETS) sincronizado por interrupciones periódicas de *SysTick* cada 1 ms. El control principal del sistema se gestiona mediante una Máquina de Estados Finitos (FSM) jerárquica y no bloqueante (`task_cafe_fsm`), la cual administra el inicio del equipo, el calentamiento, la selección de bebidas (*Latte*, *Mocha*, *Doble*, *Americano*, *Pers. nuevo* y *Pers. reciente*), el dispensado supervisado por sensor ultrasónico (`HC-SR04`), un **Menú Fabricante** local (ajuste de stock, configuración de temperatura deseada y rutina de autodiagnóstico de hardware) y un modo de bajo consumo (`estado_save_energy`) basado en la instrucción `__WFI()`. Para adquirir señales analógicas sin penalizar la CPU, se configuró el módulo `ADC1` de 3 canales en modo continuo asistido por DMA, mientras que el display LCD 16x2 y la memoria EEPROM se comunican mediante los buses independientes `I2C1` e `I2C2`.
+El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un microcontrolador STM32F103RBT6 (72 MHz), utilizando un modelo conducido por eventos (*Event-Triggered System*, ETS) sincronizado por interrupciones periódicas de *SysTick* cada 1 ms. El control principal del sistema se gestiona mediante una Máquina de Estados Finitos (FSM) jerárquica y no bloqueante (`task_cafe_fsm`), la cual administra el inicio del equipo, el calentamiento, la selección de bebidas (*Latte*, *Mocha*, *Doble*, *Americano*, *Pers. nuevo* y *Pers. reciente*), el dispensado supervisado por sensor ultrasónico (`HC-SR04`), un Menú Fabricante local (ajuste de stock, configuración de temperatura deseada y rutina de autodiagnóstico de hardware) y un modo de bajo consumo (`estado_save_energy`) basado en la instrucción `__WFI()`. Para adquirir señales analógicas sin penalizar la CPU, se configuró el módulo `ADC1` de 3 canales en modo continuo asistido por DMA, mientras que el display LCD 16x2 y la memoria EEPROM se comunican mediante los buses independientes `I2C1` e `I2C2`.
 
 ---
 
@@ -43,7 +45,6 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
   - [4.3 Pruebas de integración](#43-pruebas-de-integración)
   - [4.4 Cumplimiento de requisitos](#44-cumplimiento-de-requisitos)
   - [4.5 Documentación del desarrollo realizado](#45-documentación-del-desarrollo-realizado)
-
   - [4.4 Pruebas de integración y Video](#44-pruebas-de-integración-y-video)
   - [4.5 Cumplimiento de requisitos](#45-cumplimiento-de-requisitos)
   - [4.6 Documentación del desarrollo realizado](#46-documentación-del-desarrollo-realizado)
@@ -71,7 +72,7 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
 ### 1.1 Objetivo del trabajo
 El objetivo de este trabajo fue diseñar e implementar un sistema embebido para una máquina de café inteligente (Smart Coffee) en su etapa de Producto Mínimo Viable (MVP). El desarrollo se enfocó en crear una plataforma que cumpla con altos estándares de portabilidad, rapidez, eficiencia y bajo costo. 
 
-Se buscó que la máquina permita al usuario operar de forma guiada desde el encendido, monitorear y alcanzar la temperatura deseada, y seleccionar distintas variedades de café (*Latte*, *Mocha*, *Doble*, *Americano* o recetas *Personalizadas* configurables por dosis de ingredientes), incorporando además un **Menú Fabricante** local para la gestión de stock, ajuste de temperatura y chequeo integral de hardware. A través de este diseño, se persiguió la obtención de un sistema robusto, de bajo consumo energético y libre de retardos bloqueantes.
+Se buscó que la máquina permita al usuario operar de forma guiada desde el encendido, monitorear y alcanzar la temperatura deseada, y seleccionar distintas variedades de café (*Latte*, *Mocha*, *Doble*, *Americano* o recetas *Personalizadas* configurables por dosis de ingredientes), incorporando además un Menú Fabricante local para la gestión de stock, ajuste de temperatura y chequeo integral de hardware. A través de este diseño, se persiguió la obtención de un sistema robusto, de bajo consumo energético y libre de retardos bloqueantes.
 
 ### 1.2 Motivaciones para realizar el trabajo y la selección de proyecto
 Las máquinas de café tradicionales que se encuentran habitualmente en el mercado carecen de la interactividad y la modernidad requeridas por los usuarios actuales, obteniendo un desempeño deficiente en lo que respecta a la interfaz de usuario y al autodiagnóstico. Por otra parte, aquellas soluciones comerciales que incorporan un SO (Operating System, Sistema Operativo) complejo resultan costosas, exhiben un elevado consumo de energía y poseen una arquitectura de hardware cuya escalabilidad es compleja para un entorno educativo o de desarrollo inicial.
@@ -102,11 +103,11 @@ El alcance del desarrollo corresponde a un Producto Mínimo Viable (MVP) montado
 - Menú local interactivo en LCD 16x2 (`I2C1`) con actualización asíncrona mediante cola y buffer sombra (`lcd_queue` / `lcd_shadow`), navegado por joystick analógico de 2 ejes y 3 pulsadores con filtro antirrebote por software.
 - Flujo operativo completo: pantalla de encendido (`estado_off`), verificación de temperatura (`estado_menu_principal`), selección de bebida (`estado_seleccion_cafe`) o armado de receta personalizada por dosis (`estado_cafe_personalizado`) y preparación (`estado_brewing`).
 - Detección de presencia y retiro de taza mediante sensor ultrasónico HC-SR04 y señalización visual mediante 4 LEDs de estado y secuencia de ingredientes.
-- **Menú Fabricante** local (`estado_fabricante`) para visualización/edición de stock (`estado_submenu_stock`), calibración de temperatura deseada (`estado_submenu_temp_deseada`) con persistencia en EEPROM (`I2C2`), y autodiagnóstico completo de periféricos (`estado_diagnostico`).
+- Menú Fabricante local (`estado_fabricante`) para visualización/edición de stock (`estado_submenu_stock`), calibración de temperatura deseada (`estado_submenu_temp_deseada`) con persistencia en EEPROM (`I2C2`), y autodiagnóstico completo de periféricos (`estado_diagnostico`).
 - Modo de ahorro energético (`estado_save_energy`) activado por *timeout* de inactividad de 30 segundos utilizando la instrucción `__WFI()`.
 
 ### 1.6 Funcionamiento general y desarrollo de funcionalidades del microcontrolador
-Al energizarse el equipo, el microcontrolador **STM32F103RBT6** configura su reloj principal a 72 MHz (HSE + PLL x9) e inicializa todos sus periféricos (`GPIO`, `DMA1`, `ADC1`, `I2C1`, `I2C2`, `TIM1`, `USART2`). A continuación, `app_init()` inicializa el contador de ciclos DWT para perfilado de tiempos y ejecuta la inicialización de las 7 tareas del sistema (`task_cfg_list[]`), iniciando la máquina de estados en `estado_off`. En la Figura 1.1 se observa el diagrama en bloques general del sistema.
+Al energizarse el equipo, el microcontrolador STM32F103RBT6 configura su reloj principal a 72 MHz (HSE + PLL x9) e inicializa todos sus periféricos (`GPIO`, `DMA1`, `ADC1`, `I2C1`, `I2C2`, `TIM1`, `USART2`). A continuación, `app_init()` inicializa el contador de ciclos DWT para perfilado de tiempos y ejecuta la inicialización de las 7 tareas del sistema (`task_cfg_list[]`), iniciando la máquina de estados en `estado_off`. En la Figura 1.1 se observa el diagrama en bloques general del sistema.
 
 ![Diagrama en bloques general del sistema Smart Coffee](./img/fig_1_1_diagrama_bloques.png)  
 *Figura 1.1: Diagrama en bloques general de la máquina de café inteligente Smart Coffee.*
@@ -138,7 +139,7 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 | | 5.2 | Acceso remoto al "Estado Fabricante" mediante App móvil. | 🔴 No implementado |
 
 #### Detalle de cambios de requisitos durante la realización del trabajo
-- **Reemplazo del acceso remoto Bluetooth por Menú Fabricante local (Reqs. 5.1 y 5.2):** Durante el desarrollo se decidió prescindir del módulo Bluetooth HM-10 y de la aplicación móvil para priorizar la robustez del hardware soldado y el cumplimiento de plazos del proyecto. En su lugar, el **Menú Fabricante** (`estado_fabricante`) se implementó de forma 100 % local mediante el joystick analógico y los botones físicos, incorporando gestión de stock (`estado_submenu_stock`), **configuración de temperatura deseada** (`estado_submenu_temp_deseada`) persistida en EEPROM y una rutina completa de **chequeo de hardware** (`estado_diagnostico` / `sistema_autotest_ok()`).
+- **Reemplazo del acceso remoto Bluetooth por Menú Fabricante local (Reqs. 5.1 y 5.2):** Durante el desarrollo se decidió prescindir del módulo Bluetooth HM-10 y de la aplicación móvil para priorizar la robustez del hardware soldado y el cumplimiento de plazos del proyecto. En su lugar, el Menú Fabricante (`estado_fabricante`) se implementó de forma 100 % local mediante el joystick analógico y los botones físicos, incorporando gestión de stock (`estado_submenu_stock`), configuración de temperatura deseada (`estado_submenu_temp_deseada`) persistida en EEPROM y una rutina completa de chequeo de hardware (`estado_diagnostico` / `sistema_autotest_ok()`).
 - **Ampliación de recetas y control térmico guiado (Req. 2.1):** Se incorporó un estado previo de verificación térmica (`estado_menu_principal`) que espera a que `temp_actual > temp_deseada` antes de habilitar la selección entre 4 recetas estándar (*Latte*, *Mocha*, *Doble*, *Americano*) y 2 modos personalizados (*Pers. nuevo* y *Pers. reciente*).
 - **Separación de buses I2C y adquisición por DMA:** Se utilizó `I2C1` para el display LCD 16x2 (PCF8574) e `I2C2` para la memoria EEPROM, y se configuró `ADC1` en modo *Scan* continuo con DMA (`adc_value[3]`) para leer simultáneamente el potenciómetro de temperatura y los dos ejes del joystick sin bloquear la CPU.
 
@@ -178,7 +179,7 @@ En las siguientes subsecciones se detallan los módulos de hardware, componentes
 *Figura 2.1: Conjunto de módulos y componentes principales utilizados en el sistema Smart Coffee.*
 
 #### 2.3.1 Microcontrolador STM32F103RBT6 (Placa Nucleo-64)
-Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador **STM32F103RBT6** (ARM Cortex-M3, reloj configurado a 72 MHz mediante cristal externo HSE y PLL x9, 128 KB Flash, 20 KB SRAM). Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno *Bare Metal* conducido por eventos (ETS), contando con `ADC1` de múltiples canales con soporte DMA (`DMA1_Channel1`), temporizadores de 16 bits (`TIM1` para captura de entrada) y dos interfaces I2C independientes.
+Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador STM32F103RBT6 (ARM Cortex-M3, reloj configurado a 72 MHz mediante cristal externo HSE y PLL x9, 128 KB Flash, 20 KB SRAM). Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno *Bare Metal* conducido por eventos (ETS), contando con `ADC1` de múltiples canales con soporte DMA (`DMA1_Channel1`), temporizadores de 16 bits (`TIM1` para captura de entrada) y dos interfaces I2C independientes.
 
 #### 2.3.2 Sensor ultrasónico HC-SR04
 Para la detección de presencia y retiro de la taza durante el ciclo de servido (`estado_brewing`), se empleó el sensor ultrasónico HC-SR04. El disparo (*Trigger*) se comanda mediante una salida digital (`PC7`) con un pulso de 10 µs, mientras que la señal de retorno (*Echo*) se conecta al canal 1 del temporizador `TIM1` (`PA8`), configurado en modo *Input Capture* con prescaler 72 (resolución de 1 µs) y cambio dinámico de polaridad de flanco (subida y bajada) dentro de `HAL_TIM_IC_CaptureCallback()`.
