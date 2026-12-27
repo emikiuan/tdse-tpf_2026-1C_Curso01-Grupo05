@@ -42,7 +42,7 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
 - [CAPÍTULO 4: Ensayos y resultados](#capítulo-4-ensayos-y-resultados)
   - [4.1 Pruebas funcionales del hardware](#41-pruebas-funcionales-del-hardware)
   - [4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)](#42-pruebas-funcionales-del-firmware-memoria-wcet-y-factor-de-uso)
-  - [4.3 Pruebas de integración](#43-pruebas-de-integración)
+  - [4.3 Pruebas de integración](#43-pruebas-de-integracion)
   - [4.4 Cumplimiento de requisitos](#44-cumplimiento-de-requisitos)
   - [4.5 Documentación del desarrollo realizado](#45-documentación-del-desarrollo-realizado)
   - [4.4 Pruebas de integración y Video](#44-pruebas-de-integración-y-video)
