@@ -210,7 +210,12 @@ La interfaz física combina un potenciómetro (simulador de sensor térmico, esc
 El diseño de hardware del sistema se estructuró buscando un equilibrio entre la reutilización de recursos internos del microcontrolador STM32F103RBT6 (placa Nucleo-64) y la robustez física, ensamblando el circuito íntegramente sobre una placa experimental soldada sin protoboard ni cables Dupont.
 
 #### 3.1.1 Arquitectura General del Hardware
-A continuación, se presenta la organización de los bloques funcionales que componen el sistema, detallando la interconexión de los periféricos críticos configurados en `main.c`:
+A continuación, se presenta la organización de los bloques funcionales que componen el sistema, detallando la interconexión de los periféricos críticos configurados en `main.c`. La Figura 3.1 ilustra la arquitectura general y las conexiones entre sus componentes.
+
+![Arquitectura general e interconexión del hardware](./img/fig_hardware_connections.jpeg)
+
+*Figura 3.1: Arquitectura general e interconexión de los bloques de hardware del sistema.*
+
 - **STM32F103RBT6 (Nucleo-64 @ 72 MHz):** Unidad central de procesamiento y control.
 - **ADC1 + DMA1_Channel1 (3 canales en modo Scan continuo):** Adquisición en segundo plano del potenciómetro de temperatura (`ADC_CHANNEL_10`) y los ejes Y/X del joystick (`ADC_CHANNEL_0` y `ADC_CHANNEL_1`).
 - **I2C1 (400 kHz):** Comunicación con el Display LCD 16x2 vía expansor PCF8574 (`0x4E`).
@@ -220,13 +225,13 @@ A continuación, se presenta la organización de los bloques funcionales que com
 - **USART2 (115200 bps):** Salida serie de diagnóstico (*logger*) hacia la PC a través del ST-Link.
 
 #### 3.1.2 Vistas del montaje y cableado
-Las Figuras 3.1 y 3.2 muestran el montaje final sobre la placa experimental soldada, con vistas superior e inferior respectivamente.
+Las Figuras 3.2 y 3.3 muestran el montaje final sobre la placa experimental soldada, con vistas superior e inferior respectivamente.
 
 ![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpeg)  
-*Figura 3.1: Vista superior del montaje final sobre placa experimental soldada.*
+*Figura 3.2: Vista superior del montaje final sobre placa experimental soldada.*
 
 ![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpeg)  
-*Figura 3.2: Vista inferior del cableado y soldaduras de la placa experimental.*
+*Figura 3.3: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
 Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo-64, se diseñó la siguiente distribución de pines verificada en `main.h`, `main.c` y `task_sensor.c`:
@@ -390,9 +395,9 @@ void cafe_fsm_update_core(void)
 #### 3.2.3 Máquinas de estado (FSM)
 El sistema emplea una **FSM principal jerárquica** (`estado_actual` con subestados `fsm_subestado`) complementada por submáquinas independientes en los drivers de periféricos (`lcd_fsm_update` para el display LCD, `button_process` para cada pulsador y `HAL_TIM_IC_CaptureCallback` para el sensor HC-SR04).
 
-En la Figura 3.3 se representa el diagrama de estados principal, donde se muestran las transiciones entre el modo normal, el Menú Fabricante, el modo de ahorro energético y los estados de error.
+En la Figura 3.4 se representa el diagrama de estados principal, donde se muestran las transiciones entre el modo normal, el Menú Fabricante, el modo de ahorro energético y los estados de error.
 
-*Figura 3.3: Diagrama de estados de la máquina principal del sistema Smart Coffee.*
+*Figura 3.4: Diagrama de estados de la máquina principal del sistema Smart Coffee.*
 
 ```mermaid
 stateDiagram-v2
