@@ -44,7 +44,9 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
   - [4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)](#42-pruebas-funcionales-del-firmware-memoria-wcet-y-factor-de-uso)
   - [4.3 Pruebas de integración y Video](#43-pruebas-de-integración-y-video)
   - [4.4 Cumplimiento de requisitos](#44-cumplimiento-de-requisitos)
-  - [4.5 Documentación del desarrollo realizado](#45-documentación-del-desarrollo-realizado)
+  - [4.5 Medición y análisis de consumo](#45-medición-y-análisis-de-consumo)
+  - [4.6 Gestión de bajo consumo](#46-gestión-de-bajo-consumo)
+  - [4.7 Documentación del desarrollo realizado](#47-documentación-del-desarrollo-realizado)
   - [5.1 Resultados obtenidos](#51-resultados-obtenidos)
   - [5.2 Próximos pasos](#52-próximos-pasos)
 - [CAPÍTULO 6: Uso de herramientas de IA](#capítulo-6-uso-de-herramientas-de-ia)
@@ -184,9 +186,6 @@ La Tabla 2.4 muestra cómo el sistema detecta la ausencia de interacción y tran
 En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo.
 
 En la Figura 2.1 se muestran los módulos y componentes principales utilizados en el prototipo, incluyendo el microcontrolador, el sensor ultrasónico, el display LCD, la memoria EEPROM, las entradas analógicas y los elementos de señalización.
-
-![Conjunto de módulos y componentes principales utilizados en el prototipo](./img/fig_3_2_placa_superior.jpeg)  
-*Figura 2.1: Conjunto de módulos y componentes principales utilizados en el sistema Smart Coffee.*
 
 #### 2.3.1 Microcontrolador STM32F103RBT6 (Placa Nucleo-64)
 Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador STM32F103RBT6 (ARM Cortex-M3, reloj configurado a 72 MHz mediante cristal externo HSE y PLL x9, 128 KB Flash, 20 KB SRAM). Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno *Bare Metal* conducido por eventos (ETS), contando con `ADC1` de múltiples canales con soporte DMA (`DMA1_Channel1`), temporizadores de 16 bits (`TIM1` para captura de entrada) y dos interfaces I2C independientes.
@@ -391,6 +390,10 @@ void cafe_fsm_update_core(void)
 #### 3.2.3 Máquinas de estado (FSM)
 El sistema emplea una **FSM principal jerárquica** (`estado_actual` con subestados `fsm_subestado`) complementada por submáquinas independientes en los drivers de periféricos (`lcd_fsm_update` para el display LCD, `button_process` para cada pulsador y `HAL_TIM_IC_CaptureCallback` para el sensor HC-SR04).
 
+En la Figura 3.3 se representa el diagrama de estados principal, donde se muestran las transiciones entre el modo normal, el Menú Fabricante, el modo de ahorro energético y los estados de error.
+
+*Figura 3.3: Diagrama de estados de la máquina principal del sistema Smart Coffee.*
+
 ```mermaid
 stateDiagram-v2
     [*] --> estado_off
@@ -438,6 +441,8 @@ stateDiagram-v2
 - **`estado_error`:** Bloquea la operación ante fallas de hardware mostrando `"ERROR DE HARDWARE / Presione Azul"` y permite relanzar el diagnóstico con `EVENT_BOTON3_PRESS`.
 
 #### 3.2.4 Problemas Encontrados y Criterios de Diseño (Firmware)
+A continuación se presentan los problemas encontrados durante el desarrollo del firmware y los criterios adoptados para resolverlos.
+
 - **Escrituras bloqueantes en el display LCD I2C:** Escribir cadenas completas de 32 caracteres por I2C en una sola iteración generaba picos de ejecución que degradaban el determinismo del lazo principal. Se resolvió implementando en `task_lcd.c` un buffer sombra (`lcd_shadow`) que filtra textos repetidos y una máquina de estados de 3 etapas (`LCD_IDLE` → `LCD_SET_CURSOR` → `LCD_PRINTING`) que envía un carácter por tick desde `lcd_queue`.
 - **Bloqueo de CPU por lectura ADC en modo *polling*:** La lectura secuencial de 3 canales analógicos (potenciómetro y joystick X/Y) mediante *polling* introducía demoras incompatibles con la captura del HC-SR04. Se configuró `ADC1` en modo *Scan* continuo asistido por `DMA1_Channel1`, volcando las 3 conversiones directamente en el arreglo `adc_value[3]` en memoria RAM sin intervención de la CPU.
 - **Rebotes mecánicos y sensibilidad del joystick:** Se implementó una FSM por botón (`button_process()`) con ventana de estabilidad de 20 ms y detección de flanco descendente (`boton1_falling_edge()`), junto con histéresis de umbral (`JOY_UMBRAL = 1000` alrededor de `JOY_CENTRO = 2048`) y ventana de *debounce* de 300 ms para los eventos direccionales del joystick.
@@ -474,7 +479,9 @@ Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeID
 ![Detalle de secciones en Build Analyzer](./img/fig_4_3c_build_analyzer_details.jpeg)  
 *Figura 4.1c: Desglose detallado de secciones en FLASH y RAM (Memory Details).*
 
-**Asignación por secciones (CDT Build Console):**
+En la Tabla 4.1 se presenta la asignación de memoria por secciones, según el reporte de CDT Build Console.
+
+**Tabla 4.1: Asignación de memoria por secciones**
 
 | Sección | Tamaño (bytes) | Descripción |
 | :--- | :---: | :--- |
@@ -483,7 +490,9 @@ Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeID
 | `.bss` | 3.008 | Variables globales y estáticas no inicializadas (`1,44 KB`) + reserva de *heap* y *stack* (`._user_heap_stack` = `1,5 KB`) |
 | **Total (`dec` / `hex`)** | **67.336 (`0x10708`)** | Suma total de secciones reportada por `arm-none-eabi-size` |
 
-**Asignación por regiones (Build Analyzer):**
+En la Tabla 4.2 se resume la asignación de memoria por regiones, según el análisis proporcionado por Build Analyzer.
+
+**Tabla 4.2: Asignación de memoria por regiones**
 
 | Región | Dirección inicial | Uso | Libre | Capacidad total | Porcentaje de uso (%) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -492,10 +501,40 @@ Luego de compilar la versión definitiva del firmware (`TPF.elf`) en STM32CubeID
 
 **Análisis:** El firmware ocupa menos de la mitad de la memoria Flash disponible (`49,08 %`) y apenas el `17,73 %` de la SRAM, dejando amplio margen tanto para el crecimiento de la pila de ejecución (*stack*) como para futuras ampliaciones funcionales.
 
+#### 4.2.2 Cálculo del factor de uso de CPU
+Para evaluar la carga temporal del sistema se calculó el factor de utilización de CPU mediante la expresión clásica de sistemas de tiempo real:
+
+$$U = \sum_{i=1}^{n} \frac{C_i}{T_i}$$
+
+donde $C_i$ representa el tiempo máximo de ejecución (WCET) de la tarea $i$ y $T_i$ su período de activación. Todas las tareas se activan con el tick de 1 ms del sistema, por lo que $T_i = 1000$ µs.
+
+El firmware incluye instrumentación basada en el contador de ciclos DWT para medir el tiempo de ejecución real de cada tarea en `app_update()` y conservar su peor caso en `task_dta_list[].WCET`. La Tabla 4.3 presenta los valores utilizados para el cálculo. Estos tiempos son estimaciones analíticas basadas en el código y en la temporización de los periféricos, no mediciones exactas de cada tarea.
+
+**Tabla 4.3: WCET estimado y factor de uso de cada tarea**
+
+| Tarea | $C_i$ (WCET estimado) [µs] | $T_i$ [µs] | $C_i/T_i$ |
+| :--- | :---: | :---: | :---: |
+| `task_sensor_ultrasonico_update` | 15 | 1000 | 0,015 |
+| `task_system_update` | 180 | 1000 | 0,180 |
+| `task_actuator_update` | 3 | 1000 | 0,003 |
+| `task_lcd_update` | 300 | 1000 | 0,300 |
+| `task_adc_update` | 8 | 1000 | 0,008 |
+| `task_botones_update` | 15 | 1000 | 0,015 |
+| `task_cafe_fsm_update` | 90 | 1000 | 0,090 |
+| **Total (U, WCET conservador)** | - | - | **0,611** |
+
+El valor obtenido ($U \approx 0{,}611$, es decir, aproximadamente 61 % de utilización máxima estimada) corresponde a una cota conservadora: combina los tiempos máximos de todas las tareas como si ocurrieran simultáneamente en el mismo ciclo. En operación real no coinciden habitualmente las transferencias I2C a la EEPROM, el refresco completo del LCD y los cálculos de la FSM, por lo que la utilización promedio estimada es menor, aproximadamente 11 %.
+
+Estos resultados muestran que el diseño dispone de margen de CPU suficiente para absorber variaciones transitorias sin comprometer los períodos de 1 ms de las tareas. Los tiempos WCET deben considerarse aproximados hasta realizar mediciones experimentales sistemáticas sobre todas las rutas de ejecución.
+
 ### 4.3 Pruebas de integración y Video
-Se ejecutaron pruebas integrales de punta a punta verificando la operación coordinada del firmware, la secuencia completa de menús, los periféricos locales y la memoria EEPROM (Figura 4.7).
+Se ejecutaron pruebas integrales de punta a punta verificando la operación coordinada del firmware, la secuencia completa de menús, los periféricos locales y la memoria EEPROM.
 
 🎬 **Video demostrativo del Trabajo Final funcionando:** (https://youtube.com/shorts/ol30FQxZh0U)
+
+En la Tabla 4.4 se presentan los resultados obtenidos en las pruebas integrales realizadas sobre el sistema completo.
+
+**Tabla 4.4: Pruebas integrales de funcionamiento**
 
 | ID Prueba | Escenario evaluado | Resultado esperado | Resultado obtenido | Estado |
 | :--- | :--- | :--- | :--- | :---: |
@@ -507,6 +546,10 @@ Se ejecutaron pruebas integrales de punta a punta verificando la operación coor
 
 ### 4.4 Cumplimiento de requisitos
 
+En la Tabla 4.5 se resume el cumplimiento de los requisitos originales, indicando la cantidad total, los implementados y el porcentaje alcanzado por cada grupo.
+
+**Tabla 4.5: Cumplimiento de requisitos por grupo**
+
 | Grupo | Requisitos totales | Cumplidos | Porcentaje | Observaciones |
 | :--- | :---: | :---: | :---: | :--- |
 | Interfaz (1.1 – 1.3) | 3 | 3 | 100 % | LCD 16x2 (`I2C1`), joystick ADC + 3 botones con *debounce*, 4 LEDs |
@@ -515,7 +558,59 @@ Se ejecutaron pruebas integrales de punta a punta verificando la operación coor
 | Hardware (4.1 – 4.2) | 2 | 2 | 100 % | Placa experimental soldada y EEPROM externa (`I2C2`) |
 | Conectividad original (5.1 – 5.2) | 2 | 0 | 0 % | Reemplazado por Menú Fabricante local (ver Sección 2.1) |
 
-### 4.5 Documentación del desarrollo realizado
+### 4.5 Medición y análisis de consumo
+Para caracterizar el consumo eléctrico del sistema se estimó la corriente de cada componente a partir de sus hojas de datos y de la actividad prevista en los distintos estados de la máquina de estados. La alimentación del conjunto es de 5 V mediante el puerto USB de la placa NUCLEO-F103RB, por lo que la potencia se calcula como $P = 5\ \text{V}\cdot I$.
+
+En la Tabla 4.6 se presentan las corrientes estimadas de los principales componentes. Los valores indicados son aproximados y corresponden a valores típicos de las hojas de datos.
+
+**Tabla 4.6: Consumo estimado por componente**
+
+| Componente | Alimentación | Corriente estimada [mA] | Observaciones |
+| :--- | :---: | :---: | :--- |
+| NUCLEO-F103RB (MCU a 72 MHz, ST-LINK y regulador) | 5 V | ~60 | El MCU aporta aproximadamente 35-45 mA con ADC, DMA, temporizadores e I2C activos |
+| LCD 16x2 con adaptador I2C | 5 V | ~25 | Con backlight; aproximadamente 2 mA sin backlight |
+| Sensor ultrasónico HC-SR04 | 5 V | 15 midiendo / ~2 en reposo | Activo principalmente durante la preparación |
+| EEPROM I2C | 3,3 V | ~1 leyendo / ~3 escribiendo | Activa durante carga y guardado de configuración |
+| LEDs indicadores (4) | 3,3 V | ~4 cada uno | Con resistencias de aproximadamente 330 Ω |
+| Joystick y potenciómetro | 3,3 V | ~1 | Lectura por ADC |
+| Pulsadores y resistencias de polarización | 3,3 V | < 0,1 | Consumo despreciable |
+
+En la Tabla 4.7 se muestran las estimaciones de consumo del sistema completo en distintos escenarios de operación.
+
+**Tabla 4.7: Consumo estimado por escenario de operación**
+
+| Escenario | Corriente [mA] | Potencia [W] |
+| :--- | :---: | :---: |
+| Menú principal / selección de café (1 LED) | ~90 | ~0,45 |
+| Preparación de café (sensor midiendo y LED de ingrediente) | ~110 | ~0,55 |
+| Menú Fabricante (4 LEDs encendidos) | ~105 | ~0,53 |
+| Ahorro de energía (`__WFI`) | ~78 | ~0,39 |
+| Peor caso (todos los periféricos activos) | ~125 | ~0,63 |
+
+En la Tabla 4.8 se muestra la participación aproximada de los principales bloques en el consumo del menú principal.
+
+**Tabla 4.8: Participación aproximada en el consumo del menú principal**
+
+| Bloque | Corriente [mA] | Participación |
+| :--- | :---: | :---: |
+| NUCLEO-F103RB | ~60 | ~67 % |
+| LCD con backlight | ~25 | ~28 % |
+| Sensor, LEDs, joystick y otros | ~5 | ~5 % |
+
+Los valores anteriores son estimaciones teóricas basadas en hojas de datos y en el comportamiento previsto del prototipo. No constituyen mediciones instrumentales; en una próxima revisión pueden contrastarse con mediciones realizadas con un multímetro en serie con la línea de alimentación USB de 5 V.
+
+Las estimaciones indican que el consumo del conjunto está dominado por la plataforma NUCLEO, incluida su etapa ST-LINK, y por el backlight del LCD. El sensor ultrasónico, los LEDs y la EEPROM tienen una participación menor y principalmente intermitente. La diferencia aproximada entre el estado de menor consumo, ~78 mA en ahorro de energía, y el peor caso, ~125 mA, se explica principalmente por el sensor activo y los LEDs encendidos simultáneamente, no por la carga computacional del MCU.
+
+### 4.6 Gestión de bajo consumo
+En esta iteración se implementó una estrategia básica de ahorro de energía a nivel firmware. Tras 30 segundos de inactividad, la máquina de estados pasa al estado `estado_save_energy`, donde la CPU ejecuta `__WFI()` y permanece en espera hasta la siguiente interrupción. El SysTick continúa activo y despierta al microcontrolador cada 1 ms, por lo que el ahorro obtenido es parcial.
+
+Según las estimaciones del apartado 4.5, el consumo aproximado pasa de ~90 mA en el menú principal a ~78 mA en el estado de ahorro, una reducción cercana al 13 %. Esta reducción es limitada porque el backlight del LCD permanece encendido y la placa NUCLEO mantiene su consumo base junto con el ST-LINK integrado.
+
+Para una siguiente versión orientada a producto se podrían apagar el backlight y reducir la actividad I2C al entrar en el modo de ahorro, reemplazar el uso de `__WFI()` con el SysTick activo por un modo `Stop` con despertar por pulsadores o joystick, reducir la frecuencia de reloj, alimentar el sensor HC-SR04 únicamente durante la preparación y optimizar las etapas de alimentación auxiliares.
+
+La validación experimental de estas estimaciones y la optimización fina del bajo consumo quedan planificadas como mejora de una próxima revisión del diseño.
+
+### 4.7 Documentación del desarrollo realizado
 Toda la documentación del proyecto —incluyendo código fuente modular en C (`app.c`, `task_cafe_fsm.c`, `task_adc.c`, `task_botones.c`, `task_lcd.c`, `task_sensor.c`, `task_actuator.c`, `task_system.c`), configuración de STM32CubeIDE, esquemáticos, diagramas y esta memoria técnica— se encuentra consolidada y versionada en el repositorio público de GitHub para facilitar su auditoría y replicación.
 
 ---
@@ -523,12 +618,16 @@ Toda la documentación del proyecto —incluyendo código fuente modular en C (`
 ## CAPÍTULO 5: Conclusiones
 
 ### 5.1 Resultados obtenidos
-- Se concretó el diseño e implementación del MVP **Smart Coffee** sobre un microcontrolador **STM32F103RBT6** (72 MHz) montado íntegramente en una placa experimental soldada, garantizando robustez mecánica y eléctrica.
+A continuación se presentan los principales resultados obtenidos durante el diseño, implementación y validación del prototipo Smart Coffee.
+
+- Se concretó el diseño e implementación del MVP Smart Coffee sobre un microcontrolador STM32F103RBT6 (72 MHz) montado íntegramente en una placa experimental soldada, garantizando robustez mecánica y eléctrica.
 - Se desarrolló un firmware *Bare Metal* no bloqueante basado en ejecutivo cíclico ETS (`app.c`) con medición integrada de WCET por DWT y una FSM jerárquica determinista (`task_cafe_fsm.c`).
-- El uso de **`ADC1` de 3 canales con DMA** y **`TIM1` Input Capture** permitió adquirir temperatura, movimientos de joystick y distancia ultrasónica en segundo plano sin penalizar el lazo principal.
-- Se integraron exitosamente los buses independientes `I2C1` (LCD 16x2 con cola y buffer sombra) e `I2C2` (EEPROM), el flujo completo de selección y personalización de bebidas, el **Menú Fabricante** local (stock, temperatura deseada y autodiagnóstico de hardware) y el modo de bajo consumo `estado_save_energy` mediante `__WFI()`.
+- El uso de `ADC1` de 3 canales con DMA y `TIM1` Input Capture permitió adquirir temperatura, movimientos de joystick y distancia ultrasónica en segundo plano sin penalizar el lazo principal.
+- Se integraron exitosamente los buses independientes `I2C1` (LCD 16x2 con cola y buffer sombra) e `I2C2` (EEPROM), el flujo completo de selección y personalización de bebidas, el Menú Fabricante local (stock, temperatura deseada y autodiagnóstico de hardware) y el modo de bajo consumo `estado_save_energy` mediante `__WFI()`.
 
 ### 5.2 Próximos pasos
+A continuación se detallan las principales mejoras propuestas para una próxima versión del sistema.
+
 - Diseñar un circuito impreso (PCB) dedicado con etapa de potencia aislada (optotriacs / relés de estado sólido) para comandar bombas y resistencias calefactoras reales de red.
 - Implementar un controlador PID para regular con mayor precisión la temperatura del agua durante el ciclo de servido.
 - Incorporar un Buzzer piezoeléctrico y conectividad inalámbrica (Bluetooth / Wi-Fi) en una futura iteración para notificaciones acústicas y telemetría remota.
@@ -537,7 +636,11 @@ Toda la documentación del proyecto —incluyendo código fuente modular en C (`
 
 ## CAPÍTULO 6: Uso de herramientas de IA
 
-Durante el desarrollo del proyecto se utilizó exclusivamente **Gemini** como herramienta de Inteligencia Artificial generativa de apoyo en tareas específicas, siendo todo el código, diseño y resultados experimentales revisados y validados por el equipo:
+Durante el desarrollo del proyecto se utilizó exclusivamente Gemini como herramienta de Inteligencia Artificial generativa de apoyo en tareas específicas, siendo todo el código, diseño y resultados experimentales revisados y validados por el equipo:
+
+En la Tabla 6.1 se detallan las etapas del proyecto en las que se utilizó Gemini, el uso aplicado y la validación realizada por el equipo.
+
+**Tabla 6.1: Uso de herramientas de inteligencia artificial**
 
 | Etapa del proyecto | Herramienta utilizada | Uso aplicado | Validación realizada por el equipo |
 | :--- | :--- | :--- | :--- |
