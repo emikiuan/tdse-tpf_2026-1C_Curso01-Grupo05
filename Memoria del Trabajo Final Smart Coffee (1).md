@@ -198,7 +198,7 @@ Para la detección de presencia y retiro de la taza durante el ciclo de servido 
 El sistema cuenta con un menú interactivo visualizado en una pantalla LCD de 16x2 caracteres conectada al bus `I2C1` (400 kHz, dirección esclavo `0x4E`) a través de un expansor PCF8574. Para evitar escrituras redundantes y picos de tiempo en la CPU, el driver implementa un buffer sombra (`lcd_shadow[2][17]`) y una cola de mensajes (`lcd_queue`) gestionada por una FSM interna de 3 estados (`LCD_IDLE`, `LCD_SET_CURSOR`, `LCD_PRINTING`).
 
 #### 2.3.4 Memoria EEPROM externa (Bus I2C2)
-Para lograr un almacenamiento no volátil del stock de ingredientes (`stock_cafe`, `stock_leche`, `stock_agua`, `stock_chocolate`), la temperatura deseada (`temp_deseada`) y la última receta personalizada (`receta_personal`), se incorporó una memoria EEPROM conectada al bus `I2C2` (400 kHz), operando de forma asíncrona mediante banderas de finalización (`eeprom_terminado`).
+Para lograr un almacenamiento no volátil del stock de ingredientes (`stock_cafe`, `stock_leche`, `stock_agua`, `stock_chocolate`), la temperatura deseada (`temp_deseada`) y la última receta personalizada (`receta_personal`), se incorporó la memoria EEPROM externa AT24C256 de 256 kb, correspondiente al módulo AT24C256 para Arduino. La memoria se conectó al bus `I2C2` (400 kHz) y opera de forma asíncrona mediante banderas de finalización (`eeprom_terminado`).
 
 #### 2.3.5 Entradas analógicas (Potenciómetro y Joystick XY) y botones físicos
 La interfaz física combina un potenciómetro (simulador de sensor térmico, escalado entre 30 °C y 90 °C) y un joystick analógico de 2 ejes leídos continuamente por `ADC1` + DMA, junto con 3 pulsadores físicos (`BOTON1`, `BOTON2` y `BOTON3`) con resistencias de *pull-down* internas y antirrebote por software de 20 ms (`DEBOUNCE_TIME_MS`).
@@ -208,7 +208,7 @@ La interfaz física combina un potenciómetro (simulador de sensor térmico, esc
 ## CAPÍTULO 3: Diseño e implementación
 
 ### 3.1 Hardware del Sistema de Control de Cafetera
-El diseño de hardware del sistema se estructuró buscando un equilibrio entre la reutilización de recursos internos del microcontrolador **STM32F103RBT6** (placa Nucleo-64) y la robustez física, ensamblando el circuito íntegramente sobre una placa experimental soldada sin protoboard ni cables Dupont.
+El diseño de hardware del sistema se estructuró buscando un equilibrio entre la reutilización de recursos internos del microcontrolador STM32F103RBT6 (placa Nucleo-64) y la robustez física, ensamblando el circuito íntegramente sobre una placa experimental soldada sin protoboard ni cables Dupont.
 
 #### 3.1.1 Arquitectura General del Hardware
 A continuación, se presenta la organización de los bloques funcionales que componen el sistema, detallando la interconexión de los periféricos críticos configurados en `main.c`:
@@ -221,13 +221,20 @@ A continuación, se presenta la organización de los bloques funcionales que com
 - **USART2 (115200 bps):** Salida serie de diagnóstico (*logger*) hacia la PC a través del ST-Link.
 
 #### 3.1.2 Vistas del montaje y cableado
-En la Figura 3.1 se exhibe la vista inferior del montaje final sobre la placa experimental soldada.
+Las Figuras 3.1 y 3.2 muestran el montaje final sobre la placa experimental soldada, con vistas superior e inferior respectivamente.
+
+![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpeg)  
+*Figura 3.1: Vista superior del montaje final sobre placa experimental soldada.*
 
 ![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpeg)  
-*Figura 3.1: Vista inferior del cableado y soldaduras de la placa experimental.*
+*Figura 3.2: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
 Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo-64, se diseñó la siguiente distribución de pines verificada en `main.h`, `main.c` y `task_sensor.c`:
+
+En la Tabla 3.1 se presenta la asignación de pines utilizada por los periféricos y señales de depuración del sistema, junto con la función correspondiente y el criterio que justificó cada conexión.
+
+**Tabla 3.1: Asignación de pines y multiplexación**
 
 | Periférico / Señal | Pin STM32 | Función HAL / Etiqueta | Criterio de Selección / Justificación |
 | :--- | :---: | :--- | :--- |
@@ -246,6 +253,8 @@ Para evitar conflictos con las interfaces de depuración y comunicación nativas
 | **LEDs de Estado / Shots** | `PB1`, `PB2`, `PB15`, `PB14` | `LED1_Pin` – `LED4_Pin` (`Output_PP`) | Señalización visual de estados de la FSM y dosificación individual de cada ingrediente durante *Brewing*. |
 
 #### 3.1.4 Problemas Encontrados y Criterios de Diseño (Hardware)
+A continuación se listan los problemas encontrados durante el diseño del hardware y los criterios adoptados para solucionarlos.
+
 - **Conflicto de niveles de tensión (5 V vs. 3,3 V):** El sensor ultrasónico HC-SR04 y el display LCD operan a 5 V, mientras que el STM32F103 trabaja a 3,3 V. Se aprovechó la tolerancia a 5 V (FT) de `PA8` (`TIM1_CH1`) y se implementaron adaptaciones/divisores de tensión en las líneas de retorno para proteger las entradas del microcontrolador.
 - **Separación de buses I2C (`I2C1` e `I2C2`):** Para evitar colisiones de bus entre la actualización periódica del display LCD y las operaciones de lectura/escritura en memoria EEPROM, se asignó el display a `I2C1` y la EEPROM a `I2C2`, ambos operando en *Fast Mode* a 400 kHz.
 
@@ -258,6 +267,10 @@ El firmware se diseñó bajo un paradigma de arquitectura cooperativa *Bare Meta
 Para evitar la sobrecarga de memoria de un RTOS completo y garantizar tiempos de respuesta deterministas, se implementó un planificador (*scheduler*) modular en `app.c`. Todas las tareas del sistema se registran en el arreglo constante `task_cfg_list[]` con sus respectivos punteros a funciones de inicialización (`task_init`) y actualización (`task_update`).
 
 Cada 1 ms, la interrupción `HAL_SYSTICK_Callback()` incrementa el contador global `g_app_tick_cnt` y los contadores de *ticks* individuales de cada tarea. En el lazo principal (`while(1)`), `app_update()` verifica la presencia de *ticks* pendientes dentro de una sección crítica (`__asm("CPSID i")` / `__asm("CPSIE i")`) y ejecuta secuencialmente las 7 tareas del sistema, midiendo en cada ciclo el tiempo de ejecución real mediante el contador de ciclos DWT (`cycle_counter_get_time_us()`) y registrando el peor caso (`task_dta_list[index].WCET`).
+
+En la Tabla 3.2 se detallan las tareas ejecutadas por el planificador, junto con sus archivos fuente, su período de ejecución y su función dentro del sistema.
+
+**Tabla 3.2: Tareas del ejecutivo cíclico**
 
 | Orden | Tarea | Archivos Fuente | Base de Tiempo (ms) | Descripción / Función |
 | :---: | :--- | :--- | :---: | :--- |
