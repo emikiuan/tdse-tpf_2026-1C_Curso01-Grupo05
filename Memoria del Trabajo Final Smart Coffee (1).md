@@ -63,6 +63,7 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
 | **1.0** | Creación del documento base | 01/07/2026 |
 | **1.1** | Conversión a Markdown, actualización de requisitos, flujo final y diagramas | 15/07/2026 |
 | **1.2** | Incorporación de código real, pines, Build Analyzer, mediciones y revisión final | 13/12/2026 |
+| **1.3** | Correcciones finales en base a comentarios del revisor | 28/12/2026 |
 
 ---
 
@@ -187,6 +188,9 @@ La Tabla 2.4 muestra cómo el sistema detecta la ausencia de interacción y tran
 En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo.
 
 En la Figura 2.1 se muestran los módulos y componentes principales utilizados en el prototipo, incluyendo el microcontrolador, el sensor ultrasónico, el display LCD, la memoria EEPROM, las entradas analógicas y los elementos de señalización.
+
+![Figura 2.1: Componentes principales del prototipo Smart Coffee](./img/perifericos.jpeg)
+*Figura 2.1: Componentes principales del prototipo Smart Coffee.*
 
 #### 2.3.1 Microcontrolador STM32F103RBT6 (Placa Nucleo-64)
 Para el núcleo de procesamiento central del sistema, se utilizó la placa de desarrollo Nucleo-64 equipada con el microcontrolador STM32F103RBT6 (ARM Cortex-M3, reloj configurado a 72 MHz mediante cristal externo HSE y PLL x9, 128 KB Flash, 20 KB SRAM). Su elección se basó en su capacidad para ejecutar el firmware bajo un entorno *Bare Metal* conducido por eventos (ETS), contando con `ADC1` de múltiples canales con soporte DMA (`DMA1_Channel1`), temporizadores de 16 bits (`TIM1` para captura de entrada) y dos interfaces I2C independientes.
