@@ -83,6 +83,10 @@ El mercado actual de máquinas de café abarca tres segmentos principales:
 
 ### 1.4 Comparación con el prototipo desarrollado
 
+En la Tabla 1.1 se presenta una comparación entre las soluciones disponibles en el mercado y el prototipo desarrollado, donde se observa que Smart Coffee combina un costo accesible con funciones digitales de personalización y diagnóstico que no están presentes en las cafeteras tradicionales.
+
+**Tabla 1.1. Comparación de características entre cafeteras comerciales y el prototipo Smart Coffee**
+
 | Característica | Cafetera tradicional | Cafetera súper automática comercial | Prototipo Smart Coffee (MVP) |
 | :--- | :---: | :---: | :---: |
 | **Costo de hardware** | Bajo | Muy alto | Bajo / Moderado |
@@ -105,7 +109,7 @@ El alcance del desarrollo corresponde a un Producto Mínimo Viable (MVP) montado
 ### 1.6 Funcionamiento general y desarrollo de funcionalidades del microcontrolador
 Al energizarse el equipo, el microcontrolador STM32F103RBT6 configura su reloj principal a 72 MHz (HSE + PLL x9) e inicializa todos sus periféricos (`GPIO`, `DMA1`, `ADC1`, `I2C1`, `I2C2`, `TIM1`, `USART2`). A continuación, `app_init()` inicializa el contador de ciclos DWT para perfilado de tiempos y ejecuta la inicialización de las 7 tareas del sistema (`task_cfg_list[]`), iniciando la máquina de estados en `estado_off`. En la Figura 1.1 se observa el diagrama en bloques general del sistema.
 
-![Diagrama en bloques general del sistema Smart Coffee](./img/fig_1_1_diagrama_bloques.png)  
+![Diagrama en bloques general del sistema Smart Coffee](./img/fig_1_1_diagrama_bloques.jpg)  
 *Figura 1.1: Diagrama en bloques general de la máquina de café inteligente Smart Coffee.*
 
 Desde `estado_off`, el usuario puede iniciar la operación normal presionando `BOTON1` (lo cual dispara la lectura no bloqueante de parámetros desde la EEPROM y avanza a `estado_menu_principal` para verificar la temperatura del agua antes de habilitar la selección de bebidas), o bien ingresar directamente al `estado_fabricante` mediante `BOTON3` para ajustar stock, calibrar la temperatura objetivo o ejecutar la prueba de autodiagnóstico de hardware (`sistema_autotest_ok()`).
@@ -115,7 +119,9 @@ Desde `estado_off`, el usuario puede iniciar la operación normal presionando `B
 ## CAPÍTULO 2: Introducción específica
 
 ### 2.1 Requisitos del sistema
-El mercado de máquinas de café varía desde cafeteras de goteo muy económicas hasta equipos de barista hiper-automatizados. Sin embargo, para entornos de oficina o pequeños comercios, se necesita un punto intermedio: una máquina que ofrezca selección interactiva de bebidas y recetas personalizadas, control térmico, detección de taza y autodiagnóstico de hardware, manteniendo un consumo eléctrico mínimo y sin necesidad de sistemas operativos complejos.
+Como se explicó en la sección 1.3, el mercado de máquinas de café varía desde cafeteras de goteo muy económicas hasta equipos de barista hiperautomatizados. Sin embargo, para entornos de oficina o pequeños comercios, se necesita un punto intermedio: una máquina que ofrezca selección interactiva de bebidas y recetas personalizadas, control térmico, detección de taza y autodiagnóstico de hardware, manteniendo un consumo eléctrico mínimo y sin necesidad de sistemas operativos complejos.
+
+En la Tabla 2.1 se detallan los requisitos funcionales y de hardware del proyecto, agrupados por interfaz, operación, estados de la máquina, hardware y conectividad. La columna Estado Final indica si cada requisito fue implementado en el prototipo; el círculo verde con el texto “Implementado” representa un requisito cumplido y el círculo rojo con “No implementado” identifica una función original que no pudo incorporarse.
 
 **Tabla 2.1: Requisitos del proyecto**
 
@@ -141,6 +147,8 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 
 ### 2.2 Casos de uso
 
+En los siguientes casos de uso se describen las principales interacciones entre los usuarios y el sistema. La Tabla 2.2 presenta la preparación normal de una bebida, la Tabla 2.3 detalla las operaciones de configuración disponibles en el Menú Fabricante y la Tabla 2.4 explica el ingreso al modo de bajo consumo.
+
 **Tabla 2.2: Caso de uso 1 - El usuario prepara un café**
 
 | Elemento | Definición |
@@ -150,6 +158,8 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 | **Flujo principal** | 1. El usuario presiona `BOTON1` (`EVENT_BOTON1_EDGE`); el sistema lee la EEPROM, saluda (`"Konnichiwa!!"`) y pasa a `estado_menu_principal`.<br>2. El sistema verifica que `temp_actual > temp_deseada` (mostrando `"Calentando..."` hasta alcanzarla) y habilita el ingreso a `estado_seleccion_cafe`.<br>3. Con el joystick (`EVENT_JOY_UP`/`DOWN`) elige el modo de café (*Latte*, *Mocha*, *Doble*, *Americano* o *Personalizado*) y confirma con `BOTON1`.<br>4. Se verifica y descuenta el stock en EEPROM y pasa a `estado_brewing`: solicita `"Coloque la taza"`, verifica distancia mediante HC-SR04 y dosifica los *shots* encendiendo los LEDs de cada ingrediente.<br>5. Al finalizar (`"Cafe listo! / Retire la taza"`), detecta el retiro de la taza y vuelve a `estado_menu_principal`. |
 | **Flujos alternativos** | a. Si hay inactividad durante 30 segundos (`IDLE_TIMEOUT_MS`), se dispara `EVENT_TIMEOUT` y el sistema ingresa a `estado_save_energy`.<br>b. Si no hay stock suficiente para la bebida elegida, muestra `"Sin stock!"` y permanece en selección.<br>c. Si el usuario presiona `BOTON2` (`EVENT_BOTON2_PRESS`), el sistema ejecuta un reinicio limpio (`NVIC_SystemReset()`). |
 
+La Tabla 2.3 resume el flujo de uso del Menú Fabricante, donde el operador puede configurar el stock y la temperatura deseada, además de ejecutar el chequeo del hardware.
+
 **Tabla 2.3: Caso de uso 2 - Menú Fabricante (Configuración de temperatura, Stock y Chequeo de hardware)**
 
 | Elemento | Definición |
@@ -158,6 +168,8 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 | **Precondiciones** | La máquina se encuentra en `estado_off`. |
 | **Flujo principal** | 1. El usuario presiona `BOTON3` (`EVENT_BOTON3_PRESS`); el sistema carga la EEPROM e ingresa a `estado_fabricante`.<br>2. Navega con el joystick entre `"Stock actual"`, `"Temp deseada"` y `"Prueba de HW"`.<br>3. En **Temp deseada** (`estado_submenu_temp_deseada`), ajusta el valor (30 °C a 90 °C) con el potenciómetro (`adc_value[0]`) y confirma con `BOTON1` para guardarlo en EEPROM.<br>4. En **Prueba de HW** (`estado_diagnostico`), ejecuta `sistema_autotest_ok()`, verificando LCD, sensor HC-SR04, EEPROM, potenciómetro y LEDs.<br>5. Si todas las pruebas son exitosas, reinicia el microcontrolador (`NVIC_SystemReset()`). |
 | **Flujos alternativos** | a. Si alguna prueba de `sistema_autotest_ok()` falla, el sistema muestra `"Falla detectada"` y transiciona a `estado_error`.<br>b. Moviendo el joystick hacia la izquierda (`EVENT_JOY_LEFT`), el operador sale del submenú o del modo fabricante sin guardar cambios pendientes. |
+
+La Tabla 2.4 muestra cómo el sistema detecta la ausencia de interacción y transiciona al modo de ahorro energético para reducir el consumo.
 
 **Tabla 2.4: Caso de uso 3 - Ingreso al modo de bajo consumo**
 
@@ -171,7 +183,9 @@ El mercado de máquinas de café varía desde cafeteras de goteo muy económicas
 ### 2.3 Descripción de componentes y módulos principales
 En las siguientes subsecciones se detallan los módulos de hardware, componentes de terceros y protocolos utilizados en el sistema que resultan necesarios para comprender las decisiones de diseño adoptadas, pero que no fueron diseñados desde cero en el marco de este trabajo.
 
-![Componentes de hardware utilizados en el prototipo](./img/fig_2_1_componentes_hardware.jpg)  
+En la Figura 2.1 se muestran los módulos y componentes principales utilizados en el prototipo, incluyendo el microcontrolador, el sensor ultrasónico, el display LCD, la memoria EEPROM, las entradas analógicas y los elementos de señalización.
+
+![Conjunto de módulos y componentes principales utilizados en el prototipo](./img/fig_3_2_placa_superior.jpeg)  
 *Figura 2.1: Conjunto de módulos y componentes principales utilizados en el sistema Smart Coffee.*
 
 #### 2.3.1 Microcontrolador STM32F103RBT6 (Placa Nucleo-64)
@@ -207,13 +221,10 @@ A continuación, se presenta la organización de los bloques funcionales que com
 - **USART2 (115200 bps):** Salida serie de diagnóstico (*logger*) hacia la PC a través del ST-Link.
 
 #### 3.1.2 Vistas del montaje y cableado
-En las Figuras 3.1 y 3.2 se exhibe el montaje final sobre la placa experimental soldada (vista superior e inferior).
-
-![Vista superior de la placa experimental soldada](./img/fig_3_2_placa_superior.jpeg)  
-*Figura 3.1: Vista superior del montaje final sobre placa experimental soldada.*
+En la Figura 3.1 se exhibe la vista inferior del montaje final sobre la placa experimental soldada.
 
 ![Vista inferior de la placa experimental soldada](./img/fig_3_3_placa_inferior.jpeg)  
-*Figura 3.2: Vista inferior del cableado y soldaduras de la placa experimental.*
+*Figura 3.1: Vista inferior del cableado y soldaduras de la placa experimental.*
 
 #### 3.1.3 Asignación de Pines y Multiplexación (Tabla de Coexistencia)
 Para evitar conflictos con las interfaces de depuración y comunicación nativas de la placa Nucleo-64, se diseñó la siguiente distribución de pines verificada en `main.h`, `main.c` y `task_sensor.c`:
@@ -435,12 +446,6 @@ Se verificó cada bloque electrónico individualmente sobre la placa experimenta
 - **Buses I2C1 e I2C2 (LCD 16x2 + EEPROM):** Validación de direcciones en ambos buses a 400 kHz, visualización de menús y comprobación de persistencia de datos en EEPROM tras reinicios de energía.
 - **Sensor HC-SR04:** Contrastación de distancia medida por `TIM1_CH1` contra referencia física dentro del rango operativo de detección de taza (1 cm a 4 cm).
 - **Interfaz física y señalización:** Verificación de los 3 canales de `ADC1`+DMA (potenciómetro y joystick XY), los 3 pulsadores (`BOTON1`–`BOTON3`) y los 4 LEDs (`LED1`–`LED4`).
-
-![Prueba funcional de hardware en banco](./img/fig_4_1_prueba_hardware.jpg)  
-*Figura 4.1: Pruebas funcionales de hardware en banco (interfaz LCD, sensores y periféricos).*
-
-![Captura de osciloscopio en pruebas de hardware](./img/fig_4_2_osciloscopio_hw.png)  
-*Figura 4.2: Captura de osciloscopio de las señales de control (Trigger y Echo del HC-SR04).*
 
 ### 4.2 Pruebas funcionales del firmware (Memoria, WCET y Factor de Uso)
 
