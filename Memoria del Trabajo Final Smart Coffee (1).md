@@ -47,6 +47,7 @@ El firmware se implementó en lenguaje C bajo un entorno *Bare Metal* sobre un m
   - [4.5 Medición y análisis de consumo](#45-medición-y-análisis-de-consumo)
   - [4.6 Gestión de bajo consumo](#46-gestión-de-bajo-consumo)
   - [4.7 Documentación del desarrollo realizado](#47-documentación-del-desarrollo-realizado)
+- [CAPÍTULO 5: Conclusiones](#capítulo-5-conclusiones)
   - [5.1 Resultados obtenidos](#51-resultados-obtenidos)
   - [5.2 Próximos pasos](#52-próximos-pasos)
 - [CAPÍTULO 6: Uso de herramientas de IA](#capítulo-6-uso-de-herramientas-de-ia)
