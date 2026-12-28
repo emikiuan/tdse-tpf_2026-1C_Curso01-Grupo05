@@ -1,0 +1,17 @@
+../Drivers/CMSIS/Include/core_cm3.h:1762:34:__NVIC_SystemReset	1
+../app/src/task_cafe_fsm.c:90:6:task_cafe_fsm_init	1
+../app/src/task_cafe_fsm.c:103:13:sistema_autotest_ok	5
+../app/src/task_cafe_fsm.c:112:10:detectar_evento	10
+../app/src/task_cafe_fsm.c:126:13:fsm_off_handle	13
+../app/src/task_cafe_fsm.c:188:13:fsm_diagnostico_handle	2
+../app/src/task_cafe_fsm.c:209:13:fsm_fabricante_handle	15
+../app/src/task_cafe_fsm.c:271:13:fsm_stock_handle	22
+../app/src/task_cafe_fsm.c:386:13:fsm_temp_deseada_handle	10
+../app/src/task_cafe_fsm.c:452:13:fsm_menu_principal_handle	7
+../app/src/task_cafe_fsm.c:492:13:fsm_seleccion_cafe_handle	23
+../app/src/task_cafe_fsm.c:624:13:fsm_personal_handle	22
+../app/src/task_cafe_fsm.c:737:13:fsm_brewing_handle	33
+../app/src/task_cafe_fsm.c:887:13:fsm_save_energy_handle	4
+../app/src/task_cafe_fsm.c:912:13:fsm_error_handle	7
+../app/src/task_cafe_fsm.c:940:6:cafe_fsm_update_core	15
+../app/src/task_cafe_fsm.c:977:6:task_cafe_fsm_update	4
